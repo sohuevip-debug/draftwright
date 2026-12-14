@@ -12255,7 +12255,7 @@ pub fn render_item_with_style_and_font(
             (
                 Kind::Dimension,
                 p.map(|p| p.label_box),
-                p.map(|p| p.lines.clone()).unwrap_or_default(),
+                p.map(|p| crate::dims::styled_lines(p, dimension_style)).unwrap_or_default(),
                 p.filter(|_| d.kind == "callout")
                     .and_then(|p| p.lines.first())
                     .map(|l| l[1]),
