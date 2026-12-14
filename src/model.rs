@@ -12237,7 +12237,7 @@ pub fn render_item_with_style_and_font(
                     .iter()
                     .flat_map(|&[tip, tail]| {
                         let n = [tail[1] - tip[1], tip[0] - tail[0]];
-                        let k = (dimension_style.arrow_size_mm.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(crate::dims::ARROW) / 6.0) / n[0].hypot(n[1]).max(1e-12);
+                        let k = (dimension_style.arrow_size_mm.filter(|v| v.is_finite() && (0.5..=crate::dims::ARROW).contains(v)).unwrap_or(crate::dims::ARROW) / 6.0) / n[0].hypot(n[1]).max(1e-12);
                         let a = [tail[0] + k * n[0], tail[1] + k * n[1]];
                         let b = [tail[0] - k * n[0], tail[1] - k * n[1]];
                         [[tip, a], [a, b], [b, tip]]
