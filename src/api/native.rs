@@ -199,13 +199,19 @@ pub fn edit(spec: &Spec, ops: &Value) -> Result<Spec, Error> {
 /// the stable drafting font; configured fallback files provide missing glyphs (notably CJK)
 /// without changing the source text or replacing supported Latin glyphs.
 fn drawing_font(spec: &model::Spec) -> Result<Font, Error> {
-    let primary = Font::new(MONO.to_vec()).expect("the bundled font parses");
+    let registered_path = |name: &str| spec.standards.fonts.font_files.get(name)
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(name));
+    let primary = if let Some(name) = spec.standards.fonts.default_family.as_deref() {
+        let path = registered_path(name);
+        Font::open(&path).ok_or_else(|| Error::invalid(format!("configured primary font `{name}` could not be loaded from {}", path.display())))?
+    } else {
+        Font::new(MONO.to_vec()).expect("the bundled font parses")
+    };
     let Some(fallback_name) = spec.standards.fonts.chinese_fallback.as_deref() else {
         return Ok(primary);
     };
-    let path = spec.standards.fonts.font_files.get(fallback_name)
-        .map(std::path::PathBuf::from)
-        .unwrap_or_else(|| std::path::PathBuf::from(fallback_name));
+    let path = registered_path(fallback_name);
     let fallback = Font::open(&path).ok_or_else(|| Error::invalid(format!("configured fallback font `{fallback_name}` could not be loaded from {}", path.display())))?;
     Ok(primary.with_fallback(fallback))
 }
