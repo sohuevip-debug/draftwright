@@ -12269,7 +12269,9 @@ pub fn render_item_with_style_and_font(
             let p = g.placed.as_ref();
             (
                 Kind::Gdt,
-                rendered_label_box().or_else(|| p.map(|p| p.label_box)),
+                items_bbox(out.items.iter().filter(|item| matches!(
+                    item, Item::Glyph(..) | Item::TextStroke(..) | Item::FrameText(..)
+                ))).or_else(|| p.map(|p| p.label_box)),
                 p.map(|p| p.lines.clone()).unwrap_or_default(),
                 // A datum shaft ends at its frame; it has no callout elbow.
                 p.filter(|_| g.kind != "datum_feature")
