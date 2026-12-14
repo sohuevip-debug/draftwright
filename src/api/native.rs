@@ -202,7 +202,11 @@ fn drawing_font(spec: &model::Spec) -> Result<Font, Error> {
     let registered_path = |name: &str| spec.standards.fonts.font_files.get(name)
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(name));
-    let primary = if let Some(name) = spec.standards.fonts.default_family.as_deref() {
+    // An explicit dimension family takes precedence for the annotation geometry pipeline;
+    // otherwise use the document's default family. Both resolve through the same registry.
+    let family = spec.standards.fonts.dimension_family.as_deref()
+        .or(spec.standards.fonts.default_family.as_deref());
+    let primary = if let Some(name) = family {
         let path = registered_path(name);
         Font::open(&path).ok_or_else(|| Error::invalid(format!("configured primary font `{name}` could not be loaded from {}", path.display())))?
     } else {
