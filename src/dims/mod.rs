@@ -5484,19 +5484,22 @@ pub fn render_styled(
             ]]));
         }
         let mut ink = label_ink(&display_terms, font);
-        let place = to_page(p.label_at, p.rotation);
-        let gap_delta = style.dimension_gap_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(GAP) - GAP;
-        let angle = p.rotation.to_radians();
-        let normal = [-angle.sin(), angle.cos()];
-        let f = |point: [f64; 2]| {
-            let at = place([point[0] * text_scale, point[1] * text_scale]);
-            [at[0] + normal[0] * gap_delta, at[1] + normal[1] * gap_delta]
-        };
         let rows = crate::callouts::lines(&display_terms).len();
         let baseline_spacing = style.baseline_spacing_mm
             .filter(|v| v.is_finite() && *v > 0.0)
             .unwrap_or_else(crate::callouts::line_spacing);
         let default_spacing = crate::callouts::line_spacing();
+        let place = to_page(p.label_at, p.rotation);
+        let gap_delta = style.dimension_gap_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(GAP) - GAP;
+        let angle = p.rotation.to_radians();
+        let normal = [-angle.sin(), angle.cos()];
+        let f = |point: [f64; 2]| {
+            let row = (-point[1] / baseline_spacing).round().max(0.0);
+            let within_row = point[1] + row * baseline_spacing;
+            let local = [point[0] * text_scale, within_row * text_scale - row * baseline_spacing];
+            let at = place(local);
+            [at[0] + normal[0] * gap_delta, at[1] + normal[1] * gap_delta]
+        };
         if rows > 1 && (baseline_spacing - default_spacing).abs() > 1e-9 {
             let row_shift = |points: &[f64]| {
                 let mean = points.iter().sum::<f64>() / points.len().max(1) as f64;
@@ -5575,10 +5578,10 @@ pub fn render_styled(
         for (i, terms) in crate::callouts::lines(&display_terms).iter().enumerate() {
             let line = label_ink(terms, font);
             text.push(TextRun {
-                text: display_terms.join(" "),
+                text: terms.join(" "),
                 at: f([
                     0.5 * (line.min[0] + line.max[0]),
-                    -(i as f64) * crate::callouts::line_spacing(),
+                    -(i as f64) * baseline_spacing,
                 ]),
                 size: text_height,
                 rotation: p.rotation,
