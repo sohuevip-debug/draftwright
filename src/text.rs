@@ -173,7 +173,7 @@ impl Font {
     /// The pen's advance over *text* (one line) at *size*: where the next character would start.
     pub fn advance(&self, text: &str, size: f64) -> f64 {
         let face = self.face();
-        let fallback = self.fallback.as_ref().map(Font::face);
+        let fallback = self.fallback.as_ref().map(|font| font.face());
         let scale = size / face.units_per_em() as f64;
         text.chars()
             .map(|c| {
@@ -199,7 +199,7 @@ impl Font {
     /// x = 0, not centred. `min` and `max` are its ink's box (both zero when it has no ink).
     pub fn baseline(&self, text: &str, size: f64) -> Laid {
         let face = self.face();
-        let fallback = self.fallback.as_ref().map(Font::face);
+        let fallback = self.fallback.as_ref().map(|font| font.face());
         let scale = size / face.units_per_em() as f64;
         let line = self.line_spacing(size);
         let mut contours = Vec::new();
