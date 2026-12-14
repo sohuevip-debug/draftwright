@@ -5423,6 +5423,15 @@ pub fn render_styled(
     for d in dims {
         let Some(p) = &d.placed else { continue };
         let first = text.len();
+        let mut display_terms = d.terms.clone();
+        if let Some(prefix) = style.prefix.as_deref().filter(|v| !v.is_empty()) {
+            if let Some(first_term) = display_terms.first_mut() { first_term.insert_str(0, prefix); }
+            else { display_terms.push(prefix.to_owned()); }
+        }
+        if let Some(suffix) = style.suffix.as_deref().filter(|v| !v.is_empty()) {
+            if let Some(last_term) = display_terms.last_mut() { last_term.push_str(suffix); }
+            else { display_terms.push(suffix.to_owned()); }
+        }
         let extension_offset = style.extension_offset_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(GAP);
         let extension_overshoot = style.extension_overshoot_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(OVERSHOOT);
         let mut placed_lines = p.lines.clone();
@@ -5471,7 +5480,7 @@ pub fn render_styled(
                 Curve::Line(b2, *tip),
             ]]));
         }
-        let mut ink = label_ink(&d.terms, font);
+        let mut ink = label_ink(&display_terms, font);
         let place = to_page(p.label_at, p.rotation);
         let gap_delta = style.dimension_gap_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(GAP) - GAP;
         let angle = p.rotation.to_radians();
@@ -5480,7 +5489,7 @@ pub fn render_styled(
             let at = place([point[0] * text_scale, point[1] * text_scale]);
             [at[0] + normal[0] * gap_delta, at[1] + normal[1] * gap_delta]
         };
-        let rows = crate::callouts::lines(&d.terms).len();
+        let rows = crate::callouts::lines(&display_terms).len();
         let baseline_spacing = style.baseline_spacing_mm
             .filter(|v| v.is_finite() && *v > 0.0)
             .unwrap_or_else(crate::callouts::line_spacing);
@@ -5560,10 +5569,10 @@ pub fn render_styled(
                 items.push(Item::Edge(Curve::Line(a, b)));
             }
         }
-        for (i, terms) in crate::callouts::lines(&d.terms).iter().enumerate() {
+        for (i, terms) in crate::callouts::lines(&display_terms).iter().enumerate() {
             let line = label_ink(terms, font);
             text.push(TextRun {
-                text: terms.join(" "),
+                text: display_terms.join(" "),
                 at: f([
                     0.5 * (line.min[0] + line.max[0]),
                     -(i as f64) * crate::callouts::line_spacing(),
