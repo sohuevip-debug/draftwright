@@ -12312,11 +12312,14 @@ pub fn render_with(
     font: &Font,
     projections: &mut Projections,
 ) -> Result<Drawing, Unresolved> {
-    if !plan.sheets.is_empty() {
-        return render_sheet_with(part, analysis, plan, &plan.sheet, font, projections);
-    }
-    let geometry = render_geometry(part, analysis, plan, projections)?;
-    render_annotations(part, analysis, plan, font, geometry, projections)
+    let style_spec = plan.resolved_spec().into_owned();
+    crate::dims::with_style(&style_spec.standards.dimensions, || {
+        if !plan.sheets.is_empty() {
+            return render_sheet_with(part, analysis, plan, &plan.sheet, font, projections);
+        }
+        let geometry = render_geometry(part, analysis, plan, projections)?;
+        render_annotations(part, analysis, plan, font, geometry, projections)
+    })
 }
 
 /// Draw every planned sheet in order, each carrying the whole Spec. Projections are shared
@@ -12338,18 +12341,21 @@ pub(crate) fn render_sheets_with(
     font: &Font,
     projections: &mut Projections,
 ) -> Result<Vec<Drawing>, Unresolved> {
-    let mut drawings = vec![render_with(part, analysis, plan, font, projections)?];
-    for sheet in &plan.sheets {
-        drawings.push(render_sheet_with(
-            part,
-            analysis,
-            plan,
-            sheet,
-            font,
-            projections,
-        )?);
-    }
-    Ok(drawings)
+    let style_spec = plan.resolved_spec().into_owned();
+    crate::dims::with_style(&style_spec.standards.dimensions, || {
+        let mut drawings = vec![render_with(part, analysis, plan, font, projections)?];
+        for sheet in &plan.sheets {
+            drawings.push(render_sheet_with(
+                part,
+                analysis,
+                plan,
+                sheet,
+                font,
+                projections,
+            )?);
+        }
+        Ok(drawings)
+    })
 }
 
 fn render_sheet_with(
