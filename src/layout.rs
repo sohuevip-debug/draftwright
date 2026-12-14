@@ -49,21 +49,22 @@ pub(crate) fn with_gutter<T>(gutter: f64, run: impl FnOnce() -> T) -> T {
 }
 pub const TB_CLEAR: f64 = FRAME;
 pub const TB_H: f64 = 40.0;
-const FONT_SIZE: f64 = 3.0;
 const PAD: f64 = 2.0;
+/// Style-dependent footprint inputs shared with dimension planning.
+fn font_size() -> f64 { crate::dims::text_height() }
+fn strip_spacing() -> f64 { 2.5 * (font_size() / 3.0).max(0.25) }
+fn slot_dim_width() -> f64 { 2.0 * font_size() + PAD }
+fn slot_dim_height() -> f64 { 2.0 * font_size() + 2.0 * PAD }
+fn slot_dim_step() -> f64 { 4.0 * font_size() + PAD }
 /// The view outline to the first dimension line ([`crate::dims::first_line`]: 10 mm, or 7 mm at
 /// compact spacing).
 fn strip_gap() -> f64 {
     crate::dims::first_line()
 }
-const STRIP_SPACING: f64 = 2.5;
-const SLOT_DIM_WIDTH: f64 = 2.0 * FONT_SIZE + PAD;
-const SLOT_DIM_HEIGHT: f64 = 2.0 * FONT_SIZE + 2.0 * PAD;
-const SLOT_DIM_STEP: f64 = 4.0 * FONT_SIZE + PAD;
 /// The base corridor between views: one first-line gap and one dimension tier (20 mm; 17 mm at
 /// compact spacing).
 pub fn dim_pad() -> f64 {
-    strip_gap() + SLOT_DIM_HEIGHT
+    strip_gap() + slot_dim_height()
 }
 /// The isometric's estimated width as a fraction of the part's largest extent, and the fraction
 /// of that its rectangle must hold for a candidate to fit.
@@ -285,7 +286,7 @@ impl Strips {
     /// front and the base corridor on the left (draftwright's estimate with no steps).
     pub fn without_features() -> Self {
         Strips {
-            right: strip_gap() + SLOT_DIM_HEIGHT,
+            right: strip_gap() + slot_dim_height(),
             left: dim_pad(),
             top: 0.0,
             pv_halo: 0.0,
@@ -345,7 +346,7 @@ pub struct Lanes {
 /// The distance between successive dimension lines in the port's lanes is [`crate::dims::lane_pitch`]; how
 /// far a lane's ink reaches past its line: the label's baseline lift and one text height, which
 /// also covers the extension lines' 2 mm overshoot.
-const LANE_REACH: f64 = 1.0 + FONT_SIZE;
+fn lane_reach() -> f64 { 1.0 + font_size() }
 
 /// The band *lanes* stacked lanes need: the first line's gap, the lanes, and the outermost one's
 /// reach; none for none.
@@ -353,7 +354,7 @@ pub fn lane_band(lanes: usize) -> f64 {
     if lanes == 0 {
         0.0
     } else {
-        strip_gap() + (lanes - 1) as f64 * crate::dims::lane_pitch() + LANE_REACH
+        strip_gap() + (lanes - 1) as f64 * crate::dims::lane_pitch() + lane_reach()
     }
 }
 
@@ -588,7 +589,7 @@ fn gdt_band(items: &[&Gdt], base: f64, scale: f64) -> f64 {
 /// other occupant (an axial boss height).
 pub fn right_strip_depth(n_steps: usize, n_extra: usize) -> f64 {
     let n = (1 + n_steps + n_extra) as f64;
-    strip_gap() + SLOT_DIM_HEIGHT + (n - 1.0) * (STRIP_SPACING + SLOT_DIM_STEP)
+    strip_gap() + slot_dim_height() + (n - 1.0) * (strip_spacing() + slot_dim_step())
 }
 
 /// The same ladder at the port's own lane pitch ([`lane_band`]): its vertical dimensions stack
@@ -606,7 +607,7 @@ pub fn plan_above_depth(distinct_x_refs: usize) -> f64 {
     if distinct_x_refs == 0 {
         0.0
     } else {
-        (distinct_x_refs + 1) as f64 * (FONT_SIZE + 2.0 * PAD)
+        (distinct_x_refs + 1) as f64 * (font_size() + 2.0 * PAD)
     }
 }
 
@@ -615,22 +616,22 @@ pub fn front_hole_rows_depth(rows: usize) -> f64 {
     if rows == 0 {
         0.0
     } else {
-        let row = FONT_SIZE + 2.0 * PAD;
-        strip_gap() + rows as f64 * row + (rows - 1) as f64 * STRIP_SPACING
+        let row = font_size() + 2.0 * PAD;
+        strip_gap() + rows as f64 * row + (rows - 1) as f64 * strip_spacing()
     }
 }
 
 /// The balloon standoff ring around a plan whose holes are tabulated (draftwright's
 /// `_balloon_halo`): the first-line gap, one balloon (diameter three text heights) and a spacing.
-pub const PLAN_HALO: f64 = crate::dims::FIRST_NORMAL + 3.0 * FONT_SIZE + STRIP_SPACING;
+pub const PLAN_HALO: f64 = crate::dims::FIRST_NORMAL + 3.0 * font_size() + strip_spacing();
 
 /// The end-on radial fan's reach beside the overall-height slot, for a Y-axis boss or step.
-pub const RADIAL_REACH: f64 = FONT_SIZE + 6.0 * PAD;
+pub const RADIAL_REACH: f64 = font_size() + 6.0 * PAD;
 
 /// The least page height a step must stand above the part's base to carry a dimension (text,
 /// two arrows, two text gaps), and the least page distance between two dimensioned steps.
-pub const MIN_STEP_DIM: f64 = FONT_SIZE + 2.0 * 2.7 + 2.0 * PAD;
-pub const MIN_STEP_SEP: f64 = FONT_SIZE + 2.0 * PAD;
+pub const MIN_STEP_DIM: f64 = font_size() + 2.0 * 2.7 + 2.0 * PAD;
+pub const MIN_STEP_SEP: f64 = font_size() + 2.0 * PAD;
 
 /// The step levels worth dimensioning at *scale* (draftwright's `_legible_steps`): each at least
 /// [`MIN_STEP_DIM`] above the base on the page and [`MIN_STEP_SEP`] above the last one kept.
@@ -699,7 +700,7 @@ pub fn cut_block(size: [f64; 3], scale: f64) -> ([f64; 2], [f64; 2]) {
     let block = Block {
         top: dim_pad(),
         right: dim_pad(),
-        bottom: dim_pad() + FONT_SIZE + 4.0,
+        bottom: dim_pad() + font_size() + 4.0,
         left: 2.0 * SECTION_GAP,
         ..Block::bare((size[0] * scale / 2.0).max(12.0), size[2] * scale / 2.0)
     };
@@ -967,7 +968,7 @@ fn geometry_with(
     let halo = strips.pv_halo;
     let gap_fv_sv = dim_pad().max(strips.right).max(halo);
     let gap_left = dim_pad().max(strips.left).max(halo);
-    let pv_below = strip_gap() + SLOT_DIM_WIDTH;
+    let pv_below = strip_gap() + slot_dim_width();
     let pv_top = if halo > 0.0 {
         dim_pad().max(strips.top) + halo
     } else {
@@ -1172,10 +1173,10 @@ fn geometry_with(
     if arrangement == Arrangement::StaggeredSide && has_side && strips.side_ladder > 0 {
         // Reserve the side view's whole nested ladder of location dimensions.
         let n = strips.side_ladder.max(6) as f64;
-        let tier = FONT_SIZE + 2.0 * 2.0;
+        let tier = font_size() + 2.0 * 2.0;
         sv.top = sv
             .top
-            .max(strip_gap() + n * tier + (n - 1.0).max(0.0) * STRIP_SPACING);
+            .max(strip_gap() + n * tier + (n - 1.0).max(0.0) * strip_spacing());
     }
     let fv_x = left + x_offset + col_left + fv.hw;
     let mut fv_y = y_offset + bottom + fv.bottom + fv.hh;
@@ -1204,7 +1205,7 @@ fn geometry_with(
     let section_block = Block {
         top: dim_pad(),
         right: dim_pad(),
-        bottom: dim_pad() + FONT_SIZE + 4.0,
+        bottom: dim_pad() + font_size() + 4.0,
         left: section_gap,
         ..Block::bare(section_hw, section_hh)
     };
@@ -1447,7 +1448,7 @@ fn geometry_with(
     // the side view.
     let side_step_band =
         if has_plan && !scaled.derived.is_empty() && strips.plan_demand && strips.side_step_y {
-            strip_gap() + SLOT_DIM_STEP
+            strip_gap() + slot_dim_step()
         } else {
             0.0
         };
