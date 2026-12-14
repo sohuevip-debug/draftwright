@@ -5402,6 +5402,21 @@ pub fn render(
     items: &mut Vec<Item>,
     text: &mut Vec<TextRun>,
 ) -> Vec<Annotation> {
+    render_styled(dims, items, text, &crate::standards::DimensionStyle::default())
+}
+
+/// Draw dimension ink using the drawing-wide style. The planner's collision lanes remain
+/// conservative at the stock 3 mm text preset; the renderer scales the actual outline and
+/// arrow geometry consistently for the configured sheet style.
+pub fn render_styled(
+    dims: &[PlannedDimension],
+    items: &mut Vec<Item>,
+    text: &mut Vec<TextRun>,
+    style: &crate::standards::DimensionStyle,
+) -> Vec<Annotation> {
+    let text_height = style.text_height_mm.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(TEXT);
+    let arrow_size = style.arrow_size_mm.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(ARROW);
+    let text_scale = text_height / TEXT;
     let font = font();
     let mut annotations = Vec::new();
     for d in dims {
@@ -5413,7 +5428,7 @@ pub fn render(
         for [tip, tail] in &p.arrows {
             let n = [tail[1] - tip[1], tip[0] - tail[0]];
             let len = n[0].hypot(n[1]).max(1e-12);
-            let k = ARROW_HALF / len;
+            let k = (arrow_size / 6.0) / len;
             let b1 = [tail[0] + k * n[0], tail[1] + k * n[1]];
             let b2 = [tail[0] - k * n[0], tail[1] - k * n[1]];
             items.push(Item::Face(vec![vec![
@@ -5423,7 +5438,8 @@ pub fn render(
             ]]));
         }
         let ink = label_ink(&d.terms, font);
-        let f = to_page(p.label_at, p.rotation);
+        let place = to_page(p.label_at, p.rotation);
+        let f = |point: [f64; 2]| place([point[0] * text_scale, point[1] * text_scale]);
         let rows = crate::callouts::lines(&d.terms).len();
         let run_at = |y: f64| {
             first
@@ -5486,7 +5502,7 @@ pub fn render(
                     0.5 * (line.min[0] + line.max[0]),
                     -(i as f64) * crate::callouts::line_spacing(),
                 ]),
-                size: TEXT,
+                size: text_height,
                 rotation: p.rotation,
                 font: FONT.into(),
                 h_align: HAlign::Center,
