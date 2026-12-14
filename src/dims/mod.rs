@@ -5475,11 +5475,11 @@ fn format_dimension_numbers(term: &str, precision: Option<u8>, suppression: crat
                 }
                 out.push_str(&formatted);
             } else {
-                out.extend(chars[start..i].iter());
+                out.push_str(&chars[start..i].iter().collect::<String>());
             }
         } else {
             if i == start { i += 1; }
-            out.extend(chars[start..i].iter());
+            out.push_str(&chars[start..i].iter().collect::<String>());
         }
     }
     out
