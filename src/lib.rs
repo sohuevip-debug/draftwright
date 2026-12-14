@@ -49,6 +49,7 @@ pub mod radius;
 pub mod remedy_scope;
 mod revision_rename;
 pub mod section;
+pub mod standards;
 pub mod sections;
 pub mod session;
 pub mod sheet_fit;
