@@ -12224,11 +12224,6 @@ pub fn render_item_with_style_and_font(
     font: &Font,
 ) -> RenderedItem {
     let mut out = RenderedItem::default();
-    // Keep the published label bounds tied to the glyph/stroke ink actually emitted by the
-    // selected font and dimension style, rather than the conservative default-font plan box.
-    let rendered_label_box = || items_bbox(out.items.iter().filter(|item| matches!(
-        item, Item::Glyph(..) | Item::TextStroke(..) | Item::FrameText(..)
-    )));
     let interior = match &item {
         AnnotationItem::Dimension(d) => d.region == Some(crate::dims::CandidateRegion::Interior),
         AnnotationItem::Gdt(g) => g.basis.contains(crate::dims::interior::BASIS),
@@ -12259,7 +12254,9 @@ pub fn render_item_with_style_and_font(
             let p = d.placed.as_ref();
             (
                 Kind::Dimension,
-                rendered_label_box().or_else(|| p.map(|p| p.label_box)),
+                items_bbox(out.items.iter().filter(|item| matches!(
+                    item, Item::Glyph(..) | Item::TextStroke(..) | Item::FrameText(..)
+                ))).or_else(|| p.map(|p| p.label_box)),
                 p.map(|p| crate::dims::styled_lines(p, dimension_style)).unwrap_or_default(),
                 p.filter(|_| d.kind == "callout")
                     .and_then(|p| p.lines.first())
