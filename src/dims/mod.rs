@@ -465,7 +465,7 @@ pub(crate) fn arrow_size() -> f64 { metrics().arrow_size }
 pub(crate) fn dimension_gap() -> f64 { metrics().dimension_gap }
 pub(crate) fn baseline_spacing() -> Option<f64> { metrics().baseline_spacing }
 
-fn with_style<T>(style: &crate::standards::DimensionStyle, run: impl FnOnce() -> T) -> T {
+pub(crate) fn with_style<T>(style: &crate::standards::DimensionStyle, run: impl FnOnce() -> T) -> T {
     let mut next = StyleMetrics::default();
     if let Some(v) = style.text_height_mm.filter(|v| v.is_finite() && (0.5..=TEXT).contains(v)) {
         next.text_height = v;
@@ -5539,9 +5539,9 @@ pub fn render_styled(
     style: &crate::standards::DimensionStyle,
     font_override: Option<&Font>,
 ) -> Vec<Annotation> {
-    let text_height = style.text_height_mm.filter(|v| v.is_finite() && (0.5..=text_height()).contains(v)).unwrap_or(text_height());
-    let arrow_size = style.arrow_size_mm.filter(|v| v.is_finite() && (0.5..=arrow_size()).contains(v)).unwrap_or(arrow_size());
-    let text_scale = text_height / text_height();
+    let text_height = text_height();
+    let arrow_size = arrow_size();
+    let text_scale = text_height / TEXT;
     let font = font_override.unwrap_or_else(font);
     let mut annotations = Vec::new();
     for d in dims {
@@ -5583,7 +5583,7 @@ pub fn render_styled(
         let baseline_spacing = baseline_spacing().unwrap_or_else(crate::callouts::line_spacing);
         let default_spacing = crate::callouts::line_spacing();
         let place = to_page(p.label_at, p.rotation);
-        let gap_delta = style.dimension_gap_mm.filter(|v| v.is_finite() && (0.0..=dimension_gap()).contains(v)).unwrap_or(dimension_gap()) - dimension_gap();
+        let gap_delta = dimension_gap() - GAP;
         let angle = p.rotation.to_radians();
         let normal = [-angle.sin(), angle.cos()];
         let f = |point: [f64; 2]| {
