@@ -258,31 +258,59 @@
             "type": "object",
             "properties": {
               "colour": {
-                "type": "array",
-                "items": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 255
-                },
-                "minItems": 3,
-                "maxItems": 3
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 255
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "width_mm": {
-                "type": "number",
-                "exclusiveMinimum": 0
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "dxf_lineweight": {
-                "type": "integer",
-                "minimum": 0,
-                "maximum": 211
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 211
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "pattern": {
-                "enum": [
-                  "solid",
-                  "dashed",
-                  "dotted",
-                  "chain",
-                  "phantom"
+                "anyOf": [
+                  {
+                    "enum": [
+                      "solid",
+                      "dashed",
+                      "dotted",
+                      "chain",
+                      "phantom"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               }
             },
@@ -293,39 +321,88 @@
           "type": "object",
           "properties": {
             "text_height_mm": {
-              "type": "number",
-              "minimum": 0.5,
-              "maximum": 3
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 3
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "arrow_size_mm": {
-              "type": "number",
-              "minimum": 0.5,
-              "maximum": 2.7
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 2.7
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "extension_offset_mm": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 1
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "extension_overshoot_mm": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 2
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 2
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "dimension_gap_mm": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 1
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "baseline_spacing_mm": {
-              "type": "number",
-              "minimum": 3,
-              "maximum": 4.5
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 3,
+                  "maximum": 4.5
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "precision": {
-              "type": "integer",
-              "minimum": 0,
-              "maximum": 15
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 15
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "decimal_separator": {
               "enum": [
@@ -334,10 +411,24 @@
               ]
             },
             "prefix": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "suffix": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "zero_suppression": {
               "enum": [
@@ -354,16 +445,44 @@
           "type": "object",
           "properties": {
             "default_family": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "dimension_family": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "annotation_family": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "chinese_fallback": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "font_files": {
               "type": "object",
