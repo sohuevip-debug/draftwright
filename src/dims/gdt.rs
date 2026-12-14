@@ -80,7 +80,7 @@ use crate::items::{Op, State};
 use crate::model::{Analysis, PlannedSheet, PlannedView, Problem, Spec};
 use crate::output::{Annotation, Curve, HAlign, Item, TextRun, VAlign};
 use crate::pmi_lowering::{Glyph, Lowered};
-use crate::text::Segment;
+use crate::text::{Font, Segment};
 
 /// A feature control frame or datum feature symbol the sheet will carry.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -3081,6 +3081,16 @@ pub fn render(
     items: &mut Vec<Item>,
     text: &mut Vec<TextRun>,
 ) -> Option<Annotation> {
+    render_with_font(g, items, text, font())
+}
+
+/// Render PMI glyphs with the same registered primary/fallback font used by dimension outlines.
+pub(crate) fn render_with_font(
+    g: &PlannedGdt,
+    items: &mut Vec<Item>,
+    text: &mut Vec<TextRun>,
+    glyph_font: &Font,
+) -> Option<Annotation> {
     // An omitted datum, or one not drawn by default because nothing cites or measures from it,
     // is suppressed by policy: recorded, not missing ink.
     if g.kind == "datum_feature"
@@ -3144,7 +3154,7 @@ pub fn render(
             Item::Edge(curve)
         });
     }
-    let f = font();
+    let f = glyph_font;
     for l in &p.letters {
         let laid = f.text(&l.text, l.size);
         let shift = |q: P2| [q[0] + l.at[0], q[1] + l.at[1]];
