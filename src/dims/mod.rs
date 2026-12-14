@@ -5432,6 +5432,9 @@ pub fn render_styled(
             if let Some(last_term) = display_terms.last_mut() { last_term.push_str(suffix); }
             else { display_terms.push(suffix.to_owned()); }
         }
+        if style.decimal_separator == crate::standards::DecimalSeparator::Comma {
+            for term in &mut display_terms { *term = term.replace('.', ","); }
+        }
         let extension_offset = style.extension_offset_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(GAP);
         let extension_overshoot = style.extension_overshoot_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(OVERSHOOT);
         let mut placed_lines = p.lines.clone();
