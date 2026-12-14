@@ -14515,7 +14515,7 @@ fn render_annotations_with_cuts(
     }
     let mut missing_glyphs = crate::output::missing_glyphs(&text);
     missing_glyphs.extend(crate::output::missing_frame_glyphs(&plan.gdt));
-    Ok(Drawing {
+    let mut drawing = Drawing {
         page: plan.sheet.page,
         layers,
         // The attribution link covers the "drawn by" cell, as draftwright's does.
@@ -14557,7 +14557,9 @@ fn render_annotations_with_cuts(
                 embeddable(&plan.spec)
             },
         ),
-    })
+    };
+    crate::standards::apply(&mut drawing, &plan.spec.standards);
+    Ok(drawing)
 }
 
 /// The caption draftwright prints under an isometric drawn off the sheet's scale, and the name
