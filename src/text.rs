@@ -99,17 +99,26 @@ pub struct Laid {
 /// A font file's data.
 pub struct Font {
     data: Vec<u8>,
+    fallback: Option<Box<Font>>,
 }
 
 impl Font {
     pub fn new(data: Vec<u8>) -> Option<Self> {
         Face::parse(&data, 0).ok()?;
-        Some(Font { data })
+        Some(Font { data, fallback: None })
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     pub fn open(path: &std::path::Path) -> Option<Self> {
         Font::new(std::fs::read(path).ok()?)
+    }
+
+    /// Use a secondary font for characters missing from the primary face (for example, a
+    /// CJK font behind the compact Latin drafting font). Outlines and advances are taken
+    /// from the face that actually supplies each glyph.
+    pub fn with_fallback(mut self, fallback: Font) -> Self {
+        self.fallback = Some(Box::new(fallback));
+        self
     }
 
     fn face(&self) -> Face<'_> {
@@ -127,6 +136,7 @@ impl Font {
     /// Whether this text path can draw a character, including its explicit diameter fallback.
     pub fn supports(&self, c: char) -> bool {
         Self::glyph(&self.face(), c).is_some()
+            || self.fallback.as_ref().is_some_and(|font| Self::glyph(&font.face(), c).is_some())
     }
 
     /// *text* at *size* (the em, in drawing units), centred on its bounding box. A character
@@ -163,11 +173,17 @@ impl Font {
     /// The pen's advance over *text* (one line) at *size*: where the next character would start.
     pub fn advance(&self, text: &str, size: f64) -> f64 {
         let face = self.face();
+        let fallback = self.fallback.as_ref().map(Font::face);
         let scale = size / face.units_per_em() as f64;
         text.chars()
             .map(|c| {
-                let glyph = Self::glyph(&face, c).unwrap_or(GlyphId(0));
-                face.glyph_hor_advance(glyph).unwrap_or(0) as f64 * scale
+                if let Some(glyph) = Self::glyph(&face, c) {
+                    face.glyph_hor_advance(glyph).unwrap_or(0) as f64 * scale
+                } else if let Some((fallback, glyph)) = fallback.as_ref().and_then(|f| Self::glyph(f, c).map(|g| (f, g))) {
+                    fallback.glyph_hor_advance(glyph).unwrap_or(0) as f64 * size / fallback.units_per_em() as f64
+                } else {
+                    face.glyph_hor_advance(GlyphId(0)).unwrap_or(0) as f64 * scale
+                }
             })
             .sum()
     }
@@ -183,23 +199,31 @@ impl Font {
     /// x = 0, not centred. `min` and `max` are its ink's box (both zero when it has no ink).
     pub fn baseline(&self, text: &str, size: f64) -> Laid {
         let face = self.face();
+        let fallback = self.fallback.as_ref().map(Font::face);
         let scale = size / face.units_per_em() as f64;
         let line = self.line_spacing(size);
         let mut contours = Vec::new();
         for (row, chars) in text.split('\n').enumerate() {
             let mut pen = 0.0;
             for c in chars.chars() {
-                let glyph = Self::glyph(&face, c).unwrap_or(GlyphId(0));
+                let primary_glyph = Self::glyph(&face, c);
+                let (glyph_face, glyph, glyph_scale) = if let Some(glyph) = primary_glyph {
+                    (&face, glyph, scale)
+                } else if let Some((fallback_face, glyph)) = fallback.as_ref().and_then(|f| Self::glyph(f, c).map(|g| (f, g))) {
+                    (fallback_face, glyph, size / fallback_face.units_per_em() as f64)
+                } else {
+                    (&face, GlyphId(0), scale)
+                };
                 let mut outline = Outline {
-                    scale,
+                    scale: glyph_scale,
                     origin: [pen, -(row as f64) * line],
                     contours: Vec::new(),
                     start: [0.0; 2],
                     last: [0.0; 2],
                 };
-                face.outline_glyph(glyph, &mut outline);
+                glyph_face.outline_glyph(glyph, &mut outline);
                 contours.extend(outline.contours.into_iter().filter(|c| !c.is_empty()));
-                pen += face.glyph_hor_advance(glyph).unwrap_or(0) as f64 * scale;
+                pen += glyph_face.glyph_hor_advance(glyph).unwrap_or(0) as f64 * glyph_scale;
             }
         }
         let (mut min, mut max) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
