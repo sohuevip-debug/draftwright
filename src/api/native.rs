@@ -195,13 +195,27 @@ pub fn edit(spec: &Spec, ops: &Value) -> Result<Spec, Error> {
     Ok(model::edit(spec, ops)?)
 }
 
+/// Resolve the configured font registry once per render. The primary bundled face remains
+/// the stable drafting font; configured fallback files provide missing glyphs (notably CJK)
+/// without changing the source text or replacing supported Latin glyphs.
+fn drawing_font(spec: &model::Spec) -> Font {
+    let primary = Font::new(MONO.to_vec()).expect("the bundled font parses");
+    let Some(fallback_name) = spec.standards.fonts.chinese_fallback.as_deref() else {
+        return primary;
+    };
+    let path = spec.standards.fonts.font_files.get(fallback_name)
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from(fallback_name));
+    Font::open(&path).map_or(primary, |fallback| primary.with_fallback(fallback))
+}
+
 /// The analysis, the plan and the drawing of the STEP file at *step* under *spec*. The plan's
 /// problems include the drawing's: what could not be drawn as planned.
 fn drawn(step: &Path, given: Given, spec: &Spec) -> Result<(Analysis, Plan, Vec<Drawing>), Error> {
     let (part, analysis) = read(step, given, spec)?;
     let _geometry = crate::engine_pins::prepare_read(&part, &analysis, spec);
     let mut plan = planned(&analysis, spec)?;
-    let font = Font::new(MONO.to_vec()).expect("the bundled font parses");
+    let font = drawing_font(spec);
     let drawings = model::render_sheets(&part, &analysis, &plan, &font).map_err(|e| {
         Error::failed(format!(
             "cannot draw {}: the kernel did not resolve its {e} on reading",
@@ -324,7 +338,7 @@ pub fn render_model(
     let analysis = with_model(part, analysis, pmi)?;
     let _geometry = crate::engine_pins::prepare_read(part, &analysis, spec);
     let mut plan = planned(&analysis, spec)?;
-    let font = Font::new(MONO.to_vec()).expect("bundled font");
+    let font = drawing_font(spec);
     let drawings = model::render_sheets(part, &analysis, &plan, &font)
         .map_err(|e| Error::failed(e.to_string()))?;
     plan.problems
