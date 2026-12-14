@@ -440,6 +440,50 @@ const _: () = assert!(
         && FIRST_COMPACT > GAP + OVERSHOOT
 );
 
+/// Effective drawing-wide dimension metrics. Planning and rendering read the same
+/// validated values; defaults preserve the historical 3 mm draft preset.
+#[derive(Clone, Copy, Debug)]
+struct StyleMetrics {
+    text_height: f64,
+    arrow_size: f64,
+    dimension_gap: f64,
+    baseline_spacing: Option<f64>,
+}
+impl Default for StyleMetrics {
+    fn default() -> Self {
+        Self { text_height: TEXT, arrow_size: ARROW, dimension_gap: GAP, baseline_spacing: None }
+    }
+}
+thread_local! {
+    static STYLE_METRICS: std::cell::Cell<StyleMetrics> = const { std::cell::Cell::new(StyleMetrics {
+        text_height: 3.0, arrow_size: 2.7, dimension_gap: 1.0, baseline_spacing: None
+    }) };
+}
+fn metrics() -> StyleMetrics { STYLE_METRICS.get() }
+pub(crate) fn text_height() -> f64 { metrics().text_height }
+pub(crate) fn arrow_size() -> f64 { metrics().arrow_size }
+pub(crate) fn dimension_gap() -> f64 { metrics().dimension_gap }
+pub(crate) fn baseline_spacing() -> Option<f64> { metrics().baseline_spacing }
+
+fn with_style<T>(style: &crate::standards::DimensionStyle, run: impl FnOnce() -> T) -> T {
+    let mut next = StyleMetrics::default();
+    if let Some(v) = style.text_height_mm.filter(|v| v.is_finite() && (0.5..=TEXT).contains(v)) {
+        next.text_height = v;
+    }
+    if let Some(v) = style.arrow_size_mm.filter(|v| v.is_finite() && (0.5..=ARROW).contains(v)) {
+        next.arrow_size = v;
+    }
+    if let Some(v) = style.dimension_gap_mm.filter(|v| v.is_finite() && (0.0..=GAP).contains(v)) {
+        next.dimension_gap = v;
+    }
+    next.baseline_spacing = style.baseline_spacing_mm
+        .filter(|v| v.is_finite() && (3.0..=crate::callouts::line_spacing()).contains(v));
+    struct Restore(StyleMetrics);
+    impl Drop for Restore { fn drop(&mut self) { STYLE_METRICS.set(self.0); } }
+    let _restore = Restore(STYLE_METRICS.replace(next));
+    run()
+}
+
 thread_local! {
     static COMPACT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// The plan or side view [`idle_view`] leaves out, when decided for the whole Analysis
@@ -479,7 +523,7 @@ pub(crate) fn spaced<T>(spec: &crate::model::Spec, run: impl FnOnce() -> T) -> T
         .sheet
         .frame_gutter
         .unwrap_or_else(crate::layout::gutter);
-    crate::layout::with_gutter(gutter, || with_compact(compact, run))
+    crate::layout::with_gutter(gutter, || with_compact(compact, || with_style(&spec.standards.dimensions, run)))
 }
 
 /// Run *run* with compact spacing on or off.
@@ -1993,8 +2037,8 @@ pub(crate) fn callout_bands(
             let (side, depth) = match side {
                 Side::Left => ("left", ink.max[0] - ink.min[0] + SHOULDER),
                 Side::Right => ("right", ink.max[0] - ink.min[0] + SHOULDER),
-                Side::Above => ("above", (ink.max[1] - ink.min[1]).max(TEXT) + LIFT),
-                Side::Below => ("below", (ink.max[1] - ink.min[1]).max(TEXT) + LIFT),
+                Side::Above => ("above", (ink.max[1] - ink.min[1]).max(text_height()) + LIFT),
+                Side::Below => ("below", (ink.max[1] - ink.min[1]).max(text_height()) + LIFT),
             };
             Some(crate::layout::CalloutBand {
                 view,
@@ -2291,7 +2335,7 @@ fn lanes_uncached(
                 let ink = label_ink(&w.terms, font());
                 bands.plate_front_top = bands
                     .plate_front_top
-                    .max(ink.max[0] - ink.min[0] + ARROW + 3.0);
+                    .max(ink.max[0] - ink.min[0] + arrow_size() + 3.0);
             }
             (Some("front"), Some(placement::Side::Below)) => {
                 bands.plate_front_below = bands.plate_front_below.max(front_linear)
@@ -2299,13 +2343,13 @@ fn lanes_uncached(
             // A horizontal side thickness's outside arrow reaches past the side's left edge,
             // above or below it.
             (Some("side"), Some(placement::Side::Above | placement::Side::Below)) => {
-                bands.plate_side_left = ARROW + 2.0
+                bands.plate_side_left = arrow_size() + 2.0
             }
             (Some("side"), Some(placement::Side::Right)) => {
                 let ink = label_ink(&w.terms, font());
                 bands.plate_side_top = bands
                     .plate_side_top
-                    .max(ink.max[0] - ink.min[0] + ARROW + 3.0);
+                    .max(ink.max[0] - ink.min[0] + arrow_size() + 3.0);
             }
             (Some("plan"), Some(placement::Side::Above)) => {
                 bands.plate_plan_above = bands.plate_plan_above.max(plan_linear)
@@ -2415,7 +2459,7 @@ fn lanes_uncached(
         {
             let ink = label_ink(&w.terms, font());
             bands.recess_callouts[k] =
-                bands.recess_callouts[k].max(ink.max[0] - ink.min[0] + ARROW + 3.0);
+                bands.recess_callouts[k].max(ink.max[0] - ink.min[0] + arrow_size() + 3.0);
         }
     }
     if shared_bands
@@ -2773,7 +2817,7 @@ fn recess_chain_scale_uncached(analysis: &Analysis) -> f64 {
                 return None;
             }
             let ink = label_ink(&w.terms, font());
-            Some((ink.max[0] - ink.min[0] + 2.0 * ARROW + 2.0) / w.value)
+            Some((ink.max[0] - ink.min[0] + 2.0 * arrow_size() + 2.0) / w.value)
         })
         .fold(0.0, f64::max)
 }
@@ -5399,7 +5443,7 @@ fn share_pmi<'a>(
 /// drawing and never the plan).
 /// Extension-line geometry shared by the renderer and its drawing metadata.
 pub(crate) fn styled_lines(p: &Placed, style: &crate::standards::DimensionStyle) -> Vec<[[f64; 2]; 2]> {
-    let extension_offset = style.extension_offset_mm.filter(|v| v.is_finite() && (0.0..=GAP).contains(v)).unwrap_or(GAP);
+    let extension_offset = style.extension_offset_mm.filter(|v| v.is_finite() && (0.0..=dimension_gap()).contains(v)).unwrap_or(dimension_gap());
     let extension_overshoot = style.extension_overshoot_mm.filter(|v| v.is_finite() && (0.0..=OVERSHOOT).contains(v)).unwrap_or(OVERSHOOT);
     let mut lines = p.lines.clone();
     if p.arrows.len() == 2 && lines.len() >= 3 {
@@ -5495,9 +5539,9 @@ pub fn render_styled(
     style: &crate::standards::DimensionStyle,
     font_override: Option<&Font>,
 ) -> Vec<Annotation> {
-    let text_height = style.text_height_mm.filter(|v| v.is_finite() && (0.5..=TEXT).contains(v)).unwrap_or(TEXT);
-    let arrow_size = style.arrow_size_mm.filter(|v| v.is_finite() && (0.5..=ARROW).contains(v)).unwrap_or(ARROW);
-    let text_scale = text_height / TEXT;
+    let text_height = style.text_height_mm.filter(|v| v.is_finite() && (0.5..=text_height()).contains(v)).unwrap_or(text_height());
+    let arrow_size = style.arrow_size_mm.filter(|v| v.is_finite() && (0.5..=arrow_size()).contains(v)).unwrap_or(arrow_size());
+    let text_scale = text_height / text_height();
     let font = font_override.unwrap_or_else(font);
     let mut annotations = Vec::new();
     for d in dims {
@@ -5536,12 +5580,10 @@ pub fn render_styled(
         }
         let mut ink = label_ink(&display_terms, font);
         let rows = crate::callouts::lines(&display_terms).len();
-        let baseline_spacing = style.baseline_spacing_mm
-            .filter(|v| v.is_finite() && (3.0..=crate::callouts::line_spacing()).contains(v))
-            .unwrap_or_else(crate::callouts::line_spacing);
+        let baseline_spacing = baseline_spacing().unwrap_or_else(crate::callouts::line_spacing);
         let default_spacing = crate::callouts::line_spacing();
         let place = to_page(p.label_at, p.rotation);
-        let gap_delta = style.dimension_gap_mm.filter(|v| v.is_finite() && (0.0..=GAP).contains(v)).unwrap_or(GAP) - GAP;
+        let gap_delta = style.dimension_gap_mm.filter(|v| v.is_finite() && (0.0..=dimension_gap()).contains(v)).unwrap_or(dimension_gap()) - dimension_gap();
         let angle = p.rotation.to_radians();
         let normal = [-angle.sin(), angle.cos()];
         let f = |point: [f64; 2]| {
