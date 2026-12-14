@@ -5428,7 +5428,7 @@ fn format_dimension_numbers(term: &str, precision: Option<u8>, suppression: crat
                 } else { raw };
                 let negative = formatted.starts_with('-');
                 let positive = formatted.starts_with('+');
-                let sign_len = usize::from(negative || positive);
+                let sign_len = if negative || positive { 1 } else { 0 };
                 let body = &formatted[sign_len..];
                 if matches!(suppression, crate::standards::ZeroSuppression::Leading | crate::standards::ZeroSuppression::Both) && body.starts_with("0.") {
                     formatted.replace_range(sign_len..sign_len + 1, "");
@@ -5436,6 +5436,7 @@ fn format_dimension_numbers(term: &str, precision: Option<u8>, suppression: crat
                 if matches!(suppression, crate::standards::ZeroSuppression::Trailing | crate::standards::ZeroSuppression::Both) && formatted.contains('.') {
                     while formatted.ends_with('0') { formatted.pop(); }
                     if formatted.ends_with('.') { formatted.pop(); }
+                    if formatted.is_empty() || formatted == "-" || formatted == "+" { formatted = if negative { "-0".into() } else { "0".into() }; }
                 }
                 out.push_str(&formatted);
             } else {
