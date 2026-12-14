@@ -12206,6 +12206,14 @@ impl RenderedItem {
 
 /// Draws a dimension, callout, feature control frame, datum symbol or PMI label from the plan.
 pub fn render_item(item: AnnotationItem<'_>) -> RenderedItem {
+    render_item_with_style(item, &crate::standards::DimensionStyle::default())
+}
+
+/// Draw one annotation using the configured enterprise dimension presentation.
+pub fn render_item_with_style(
+    item: AnnotationItem<'_>,
+    dimension_style: &crate::standards::DimensionStyle,
+) -> RenderedItem {
     let mut out = RenderedItem::default();
     let interior = match &item {
         AnnotationItem::Dimension(d) => d.region == Some(crate::dims::CandidateRegion::Interior),
@@ -12220,7 +12228,7 @@ pub fn render_item(item: AnnotationItem<'_>) -> RenderedItem {
                     .iter()
                     .flat_map(|&[tip, tail]| {
                         let n = [tail[1] - tip[1], tip[0] - tail[0]];
-                        let k = (crate::dims::ARROW / 6.0) / n[0].hypot(n[1]).max(1e-12);
+                        let k = (dimension_style.arrow_size_mm.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(crate::dims::ARROW) / 6.0) / n[0].hypot(n[1]).max(1e-12);
                         let a = [tail[0] + k * n[0], tail[1] + k * n[1]];
                         let b = [tail[0] - k * n[0], tail[1] - k * n[1]];
                         [[tip, a], [a, b], [b, tip]]
@@ -12233,7 +12241,7 @@ pub fn render_item(item: AnnotationItem<'_>) -> RenderedItem {
     let (kind, label, lines, elbow) = match item {
         AnnotationItem::Dimension(d) => {
             out.annotations =
-                crate::dims::render(std::slice::from_ref(d), &mut out.items, &mut out.text);
+                crate::dims::render_styled(std::slice::from_ref(d), &mut out.items, &mut out.text, dimension_style);
             let p = d.placed.as_ref();
             (
                 Kind::Dimension,
@@ -13145,7 +13153,7 @@ fn render_annotations_with_cuts(
         items
             .get(&d.id)
             .cloned()
-            .unwrap_or_else(|| render_item(AnnotationItem::Dimension(d)))
+            .unwrap_or_else(|| render_item_with_style(AnnotationItem::Dimension(d), &plan.spec.standards.dimensions))
             .append(
                 &mut layers[2].items,
                 &mut text,
