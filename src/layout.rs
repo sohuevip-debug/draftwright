@@ -623,15 +623,19 @@ pub fn front_hole_rows_depth(rows: usize) -> f64 {
 
 /// The balloon standoff ring around a plan whose holes are tabulated (draftwright's
 /// `_balloon_halo`): the first-line gap, one balloon (diameter three text heights) and a spacing.
-pub const PLAN_HALO: f64 = crate::dims::FIRST_NORMAL + 3.0 * font_size() + strip_spacing();
+pub const PLAN_HALO: f64 = crate::dims::FIRST_NORMAL + 3.0 * 3.0 + 2.5;
+fn plan_halo() -> f64 { strip_gap() + 3.0 * font_size() + strip_spacing() }
 
 /// The end-on radial fan's reach beside the overall-height slot, for a Y-axis boss or step.
-pub const RADIAL_REACH: f64 = font_size() + 6.0 * PAD;
+pub const RADIAL_REACH: f64 = 3.0 + 6.0 * PAD;
+fn radial_reach() -> f64 { font_size() + 6.0 * PAD }
 
 /// The least page height a step must stand above the part's base to carry a dimension (text,
 /// two arrows, two text gaps), and the least page distance between two dimensioned steps.
-pub const MIN_STEP_DIM: f64 = font_size() + 2.0 * 2.7 + 2.0 * PAD;
-pub const MIN_STEP_SEP: f64 = font_size() + 2.0 * PAD;
+pub const MIN_STEP_DIM: f64 = 3.0 + 2.0 * 2.7 + 2.0 * PAD;
+pub const MIN_STEP_SEP: f64 = 3.0 + 2.0 * PAD;
+fn min_step_dim() -> f64 { font_size() + 2.0 * crate::dims::arrow_size() + 2.0 * PAD }
+fn min_step_sep() -> f64 { font_size() + 2.0 * PAD }
 
 /// The step levels worth dimensioning at *scale* (draftwright's `_legible_steps`): each at least
 /// [`MIN_STEP_DIM`] above the base on the page and [`MIN_STEP_SEP`] above the last one kept.
@@ -640,7 +644,7 @@ pub fn legible_steps(step_zs: &[f64], base: f64, scale: f64) -> Vec<f64> {
     zs.sort_by(f64::total_cmp);
     let mut kept: Vec<f64> = Vec::new();
     for z in zs {
-        if (z - base) * scale < MIN_STEP_DIM {
+        if (z - base) * scale < min_step_dim() {
             continue;
         }
         if kept
