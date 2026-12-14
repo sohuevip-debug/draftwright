@@ -5471,7 +5471,7 @@ pub fn render_styled(
                 Curve::Line(b2, *tip),
             ]]));
         }
-        let ink = label_ink(&d.terms, font);
+        let mut ink = label_ink(&d.terms, font);
         let place = to_page(p.label_at, p.rotation);
         let gap_delta = style.dimension_gap_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(GAP) - GAP;
         let angle = p.rotation.to_radians();
@@ -5481,9 +5481,35 @@ pub fn render_styled(
             [at[0] + normal[0] * gap_delta, at[1] + normal[1] * gap_delta]
         };
         let rows = crate::callouts::lines(&d.terms).len();
+        let baseline_spacing = style.baseline_spacing_mm
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or_else(crate::callouts::line_spacing);
+        let default_spacing = crate::callouts::line_spacing();
+        if rows > 1 && (baseline_spacing - default_spacing).abs() > 1e-9 {
+            let row_shift = |points: &[f64]| {
+                let mean = points.iter().sum::<f64>() / points.len().max(1) as f64;
+                let row = (-mean / default_spacing).round().max(0.0);
+                [0.0, -row * (baseline_spacing - default_spacing)]
+            };
+            for glyph in &mut ink.glyphs {
+                let ys: Vec<f64> = glyph.iter().flatten().flat_map(|s| [s.at(0.0)[1], s.at(1.0)[1]]).collect();
+                let shift = row_shift(&ys);
+                let translate = |point: [f64; 2]| [point[0] + shift[0], point[1] + shift[1]];
+                for contour in glyph {
+                    for segment in contour {
+                        *segment = moved(segment, &translate);
+                    }
+                }
+            }
+            for stroke in &mut ink.strokes {
+                let shift = row_shift(&[stroke[0][1], stroke[1][1]]);
+                stroke[0][1] += shift[1];
+                stroke[1][1] += shift[1];
+            }
+        }
         let run_at = |y: f64| {
             first
-                + ((-y / crate::callouts::line_spacing()).round().max(0.) as usize)
+                + ((-y / baseline_spacing).round().max(0.) as usize)
                     .min(rows.saturating_sub(1))
         };
         for s in &ink.strokes {
