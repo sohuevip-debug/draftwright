@@ -12214,6 +12214,15 @@ pub fn render_item_with_style(
     item: AnnotationItem<'_>,
     dimension_style: &crate::standards::DimensionStyle,
 ) -> RenderedItem {
+    render_item_with_style_and_font(item, dimension_style, crate::dims::font())
+}
+
+/// Render one annotation with the same registered font used by the sheet renderer.
+pub fn render_item_with_style_and_font(
+    item: AnnotationItem<'_>,
+    dimension_style: &crate::standards::DimensionStyle,
+    font: &Font,
+) -> RenderedItem {
     let mut out = RenderedItem::default();
     let interior = match &item {
         AnnotationItem::Dimension(d) => d.region == Some(crate::dims::CandidateRegion::Interior),
@@ -12241,7 +12250,7 @@ pub fn render_item_with_style(
     let (kind, label, lines, elbow) = match item {
         AnnotationItem::Dimension(d) => {
             out.annotations =
-                crate::dims::render_styled(std::slice::from_ref(d), &mut out.items, &mut out.text, dimension_style);
+                crate::dims::render_styled(std::slice::from_ref(d), &mut out.items, &mut out.text, dimension_style, Some(font));
             let p = d.placed.as_ref();
             (
                 Kind::Dimension,
@@ -13153,7 +13162,7 @@ fn render_annotations_with_cuts(
         items
             .get(&d.id)
             .cloned()
-            .unwrap_or_else(|| render_item_with_style(AnnotationItem::Dimension(d), &plan.spec.standards.dimensions))
+            .unwrap_or_else(|| render_item_with_style_and_font(AnnotationItem::Dimension(d), &plan.spec.standards.dimensions, font))
             .append(
                 &mut layers[2].items,
                 &mut text,
