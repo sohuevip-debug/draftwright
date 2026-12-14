@@ -649,7 +649,7 @@ pub fn legible_steps(step_zs: &[f64], base: f64, scale: f64) -> Vec<f64> {
         }
         if kept
             .last()
-            .is_some_and(|last| (z - last) * scale < MIN_STEP_SEP)
+            .is_some_and(|last| (z - last) * scale < min_step_sep())
         {
             continue;
         }
