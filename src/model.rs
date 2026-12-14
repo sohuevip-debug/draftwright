@@ -533,6 +533,9 @@ pub struct Spec {
     /// Authored external spur gear requirements, never inferred from geometry.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub gears: Vec<crate::gears::GearSpec>,
+    /// Enterprise drawing standards applied to the rendered ink before export.
+    #[serde(skip_serializing_if = "crate::standards::Standards::is_default")]
+    pub standards: crate::standards::Standards,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, default)]
@@ -621,6 +624,9 @@ struct SpecFields {
     /// Authored external spur gear requirements, never inferred from geometry.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub gears: Vec<crate::gears::GearSpec>,
+    /// Enterprise drawing standards applied to the rendered ink before export.
+    #[serde(skip_serializing_if = "crate::standards::Standards::is_default")]
+    pub standards: crate::standards::Standards,
 }
 impl Default for SpecFields {
     fn default() -> Self {
@@ -653,6 +659,7 @@ impl Default for SpecFields {
             notes: s.notes,
             tables: s.tables,
             gears: s.gears,
+            standards: s.standards,
         }
     }
 }
@@ -727,6 +734,7 @@ impl<'de> Deserialize<'de> for Spec {
             notes: s.notes,
             tables: s.tables,
             gears: s.gears,
+            standards: s.standards,
         })
     }
 }
@@ -900,6 +908,7 @@ impl Default for Spec {
             notes: Vec::new(),
             tables: Vec::new(),
             gears: Vec::new(),
+            standards: crate::standards::Standards::default(),
         }
     }
 }
