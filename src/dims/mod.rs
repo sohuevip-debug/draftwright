@@ -5399,8 +5399,8 @@ fn share_pmi<'a>(
 /// drawing and never the plan).
 /// Extension-line geometry shared by the renderer and its drawing metadata.
 pub(crate) fn styled_lines(p: &Placed, style: &crate::standards::DimensionStyle) -> Vec<[[f64; 2]; 2]> {
-    let extension_offset = style.extension_offset_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(GAP);
-    let extension_overshoot = style.extension_overshoot_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(OVERSHOOT);
+    let extension_offset = style.extension_offset_mm.filter(|v| v.is_finite() && (0.0..=GAP).contains(v)).unwrap_or(GAP);
+    let extension_overshoot = style.extension_overshoot_mm.filter(|v| v.is_finite() && (0.0..=OVERSHOOT).contains(v)).unwrap_or(OVERSHOOT);
     let mut lines = p.lines.clone();
     if p.arrows.len() == 2 && lines.len() >= 3 {
         let point_line_distance = |point: [f64; 2], line: [[f64; 2]; 2]| {
@@ -5495,8 +5495,8 @@ pub fn render_styled(
     style: &crate::standards::DimensionStyle,
     font_override: Option<&Font>,
 ) -> Vec<Annotation> {
-    let text_height = style.text_height_mm.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(TEXT);
-    let arrow_size = style.arrow_size_mm.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(ARROW);
+    let text_height = style.text_height_mm.filter(|v| v.is_finite() && (0.5..=TEXT).contains(v)).unwrap_or(TEXT);
+    let arrow_size = style.arrow_size_mm.filter(|v| v.is_finite() && (0.5..=ARROW).contains(v)).unwrap_or(ARROW);
     let text_scale = text_height / TEXT;
     let font = font_override.unwrap_or_else(font);
     let mut annotations = Vec::new();
@@ -5537,11 +5537,11 @@ pub fn render_styled(
         let mut ink = label_ink(&display_terms, font);
         let rows = crate::callouts::lines(&display_terms).len();
         let baseline_spacing = style.baseline_spacing_mm
-            .filter(|v| v.is_finite() && *v > 0.0)
+            .filter(|v| v.is_finite() && (3.0..=crate::callouts::line_spacing()).contains(v))
             .unwrap_or_else(crate::callouts::line_spacing);
         let default_spacing = crate::callouts::line_spacing();
         let place = to_page(p.label_at, p.rotation);
-        let gap_delta = style.dimension_gap_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(GAP) - GAP;
+        let gap_delta = style.dimension_gap_mm.filter(|v| v.is_finite() && (0.0..=GAP).contains(v)).unwrap_or(GAP) - GAP;
         let angle = p.rotation.to_radians();
         let normal = [-angle.sin(), angle.cos()];
         let f = |point: [f64; 2]| {
