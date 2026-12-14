@@ -12263,7 +12263,7 @@ pub fn render_item_with_style_and_font(
         }
         AnnotationItem::Gdt(g) => {
             out.annotations
-                .extend(crate::dims::gdt::render(g, &mut out.items, &mut out.text));
+                .extend(crate::dims::gdt::render_with_font(g, &mut out.items, &mut out.text, font));
             let p = g.placed.as_ref();
             (
                 Kind::Gdt,
