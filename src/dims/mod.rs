@@ -5402,7 +5402,7 @@ pub fn render(
     items: &mut Vec<Item>,
     text: &mut Vec<TextRun>,
 ) -> Vec<Annotation> {
-    render_styled(dims, items, text, &crate::standards::DimensionStyle::default())
+    render_styled(dims, items, text, &crate::standards::DimensionStyle::default(), None)
 }
 
 /// Draw dimension ink using the drawing-wide style. The planner's collision lanes remain
@@ -5413,11 +5413,12 @@ pub fn render_styled(
     items: &mut Vec<Item>,
     text: &mut Vec<TextRun>,
     style: &crate::standards::DimensionStyle,
+    font_override: Option<&Font>,
 ) -> Vec<Annotation> {
     let text_height = style.text_height_mm.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(TEXT);
     let arrow_size = style.arrow_size_mm.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(ARROW);
     let text_scale = text_height / TEXT;
-    let font = font();
+    let font = font_override.unwrap_or_else(font);
     let mut annotations = Vec::new();
     for d in dims {
         let Some(p) = &d.placed else { continue };
