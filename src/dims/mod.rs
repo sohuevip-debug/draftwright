@@ -5457,7 +5457,7 @@ pub fn render_styled(
                     let d = [line[1][0] - line[0][0], line[1][1] - line[0][1]];
                     let len = d[0].hypot(d[1]).max(1e-12);
                     let distances = [point_line_distance(line[0], dimension_line), point_line_distance(line[1], dimension_line)];
-                    let near = usize::from(distances[1] < distances[0]);
+                    let near = if distances[1] < distances[0] { 1 } else { 0 };
                     let far = 1 - near;
                     let direction = [d[0] / len, d[1] / len];
                     let toward_dimension = if near == 1 { direction } else { [-direction[0], -direction[1]] };
