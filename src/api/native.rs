@@ -198,15 +198,16 @@ pub fn edit(spec: &Spec, ops: &Value) -> Result<Spec, Error> {
 /// Resolve the configured font registry once per render. The primary bundled face remains
 /// the stable drafting font; configured fallback files provide missing glyphs (notably CJK)
 /// without changing the source text or replacing supported Latin glyphs.
-fn drawing_font(spec: &model::Spec) -> Font {
+fn drawing_font(spec: &model::Spec) -> Result<Font, Error> {
     let primary = Font::new(MONO.to_vec()).expect("the bundled font parses");
     let Some(fallback_name) = spec.standards.fonts.chinese_fallback.as_deref() else {
-        return primary;
+        return Ok(primary);
     };
     let path = spec.standards.fonts.font_files.get(fallback_name)
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| std::path::PathBuf::from(fallback_name));
-    Font::open(&path).map_or(primary, |fallback| primary.with_fallback(fallback))
+    let fallback = Font::open(&path).ok_or_else(|| Error::invalid(format!("configured fallback font `{fallback_name}` could not be loaded from {}", path.display())))?;
+    Ok(primary.with_fallback(fallback))
 }
 
 /// The analysis, the plan and the drawing of the STEP file at *step* under *spec*. The plan's
@@ -215,7 +216,7 @@ fn drawn(step: &Path, given: Given, spec: &Spec) -> Result<(Analysis, Plan, Vec<
     let (part, analysis) = read(step, given, spec)?;
     let _geometry = crate::engine_pins::prepare_read(&part, &analysis, spec);
     let mut plan = planned(&analysis, spec)?;
-    let font = drawing_font(spec);
+    let font = drawing_font(spec)?;
     let drawings = model::render_sheets(&part, &analysis, &plan, &font).map_err(|e| {
         Error::failed(format!(
             "cannot draw {}: the kernel did not resolve its {e} on reading",
@@ -338,7 +339,7 @@ pub fn render_model(
     let analysis = with_model(part, analysis, pmi)?;
     let _geometry = crate::engine_pins::prepare_read(part, &analysis, spec);
     let mut plan = planned(&analysis, spec)?;
-    let font = drawing_font(spec);
+    let font = drawing_font(spec)?;
     let drawings = model::render_sheets(part, &analysis, &plan, &font)
         .map_err(|e| Error::failed(e.to_string()))?;
     plan.problems
