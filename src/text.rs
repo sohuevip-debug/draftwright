@@ -190,9 +190,17 @@ impl Font {
 
     /// Baseline advance for multiline text, using the face's vertical metrics.
     pub fn line_spacing(&self, size: f64) -> f64 {
-        let face = self.face();
-        (face.ascender() as f64 - face.descender() as f64 + face.line_gap() as f64) * size
-            / face.units_per_em() as f64
+        let spacing = |face: &Face<'_>| {
+            (face.ascender() as f64 - face.descender() as f64 + face.line_gap() as f64)
+                * size / face.units_per_em() as f64
+        };
+        let primary = spacing(&self.face());
+        // Mixed Latin/CJK lines must reserve enough vertical room for the face that supplies
+        // the tallest glyphs. Outlines and advances already come from the supplying face;
+        // using primary-only metrics here could make fallback glyphs collide across rows.
+        self.fallback.as_ref()
+            .map(|fallback| primary.max(spacing(&fallback.face())))
+            .unwrap_or(primary)
     }
 
     /// *text* at *size* as the pen lays it: the first line's baseline on y = 0, starting at
