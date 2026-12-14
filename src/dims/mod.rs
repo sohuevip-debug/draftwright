@@ -5405,6 +5405,50 @@ pub fn render(
     render_styled(dims, items, text, &crate::standards::DimensionStyle::default(), None)
 }
 
+fn format_dimension_numbers(term: &str, precision: Option<u8>, suppression: crate::standards::ZeroSuppression) -> String {
+    let chars: Vec<char> = term.chars().collect();
+    let mut out = String::with_capacity(term.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let start = i;
+        let signed = (chars[i] == '-' || chars[i] == '+') && i + 1 < chars.len() && (chars[i + 1].is_ascii_digit() || chars[i + 1] == '.');
+        if signed { i += 1; }
+        let mut saw_digit = false;
+        let mut saw_dot = false;
+        while i < chars.len() {
+            if chars[i].is_ascii_digit() { saw_digit = true; i += 1; }
+            else if chars[i] == '.' && !saw_dot { saw_dot = true; i += 1; }
+            else { break; }
+        }
+        if saw_digit && saw_dot {
+            let raw: String = chars[start..i].iter().collect();
+            if let Ok(value) = raw.parse::<f64>() {
+                let mut formatted = if let Some(p) = precision {
+                    format!("{:.*}", p.min(15) as usize, value)
+                } else { raw };
+                let negative = formatted.starts_with('-');
+                let positive = formatted.starts_with('+');
+                let sign_len = usize::from(negative || positive);
+                let body = &formatted[sign_len..];
+                if matches!(suppression, crate::standards::ZeroSuppression::Leading | crate::standards::ZeroSuppression::Both) && body.starts_with("0.") {
+                    formatted.replace_range(sign_len..sign_len + 1, "");
+                }
+                if matches!(suppression, crate::standards::ZeroSuppression::Trailing | crate::standards::ZeroSuppression::Both) && formatted.contains('.') {
+                    while formatted.ends_with('0') { formatted.pop(); }
+                    if formatted.ends_with('.') { formatted.pop(); }
+                }
+                out.push_str(&formatted);
+            } else {
+                out.extend(chars[start..i].iter());
+            }
+        } else {
+            if i == start { i += 1; }
+            out.extend(chars[start..i].iter());
+        }
+    }
+    out
+}
+
 /// Draw dimension ink using the drawing-wide style. The planner's collision lanes remain
 /// conservative at the stock 3 mm text preset; the renderer scales the actual outline and
 /// arrow geometry consistently for the configured sheet style.
@@ -5432,8 +5476,11 @@ pub fn render_styled(
             if let Some(last_term) = display_terms.last_mut() { last_term.push_str(suffix); }
             else { display_terms.push(suffix.to_owned()); }
         }
-        if style.decimal_separator == crate::standards::DecimalSeparator::Comma {
-            for term in &mut display_terms { *term = term.replace('.', ","); }
+        for term in &mut display_terms {
+            *term = format_dimension_numbers(term, style.precision, style.zero_suppression);
+            if style.decimal_separator == crate::standards::DecimalSeparator::Comma {
+                *term = term.replace('.', ",");
+            }
         }
         let extension_offset = style.extension_offset_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(GAP);
         let extension_overshoot = style.extension_overshoot_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(OVERSHOOT);
