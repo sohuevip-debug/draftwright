@@ -5422,7 +5422,40 @@ pub fn render_styled(
     for d in dims {
         let Some(p) = &d.placed else { continue };
         let first = text.len();
-        for l in &p.lines {
+        let extension_offset = style.extension_offset_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(GAP);
+        let extension_overshoot = style.extension_overshoot_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(OVERSHOOT);
+        let mut placed_lines = p.lines.clone();
+        // The dimension line is the segment collinear with both arrow tips. Its other
+        // segments are extension lines: trim their model-side ends and extend their
+        // dimension-side ends by the configured ISO-style clearances.
+        if p.arrows.len() == 2 && placed_lines.len() >= 3 {
+            let point_line_distance = |point: [f64; 2], line: [[f64; 2]; 2]| {
+                let d = [line[1][0] - line[0][0], line[1][1] - line[0][1]];
+                let len = d[0].hypot(d[1]).max(1e-12);
+                ((point[0] - line[0][0]) * d[1] - (point[1] - line[0][1]) * d[0]).abs() / len
+            };
+            let dimension_index = placed_lines.iter().position(|line|
+                p.arrows.iter().all(|arrow| point_line_distance(arrow[0], *line) < 1e-5)
+            );
+            if let Some(dimension_index) = dimension_index {
+                let dimension_line = placed_lines[dimension_index];
+                for (index, line) in placed_lines.iter_mut().enumerate() {
+                    if index == dimension_index { continue; }
+                    let d = [line[1][0] - line[0][0], line[1][1] - line[0][1]];
+                    let len = d[0].hypot(d[1]).max(1e-12);
+                    let distances = [point_line_distance(line[0], dimension_line), point_line_distance(line[1], dimension_line)];
+                    let near = usize::from(distances[1] < distances[0]);
+                    let far = 1 - near;
+                    let direction = [d[0] / len, d[1] / len];
+                    let toward_dimension = if near == 1 { direction } else { [-direction[0], -direction[1]] };
+                    line[far][0] += toward_dimension[0] * extension_offset;
+                    line[far][1] += toward_dimension[1] * extension_offset;
+                    line[near][0] += toward_dimension[0] * extension_overshoot;
+                    line[near][1] += toward_dimension[1] * extension_overshoot;
+                }
+            }
+        }
+        for l in &placed_lines {
             items.push(Item::Edge(Curve::Line(l[0], l[1])));
         }
         for [tip, tail] in &p.arrows {
@@ -5439,7 +5472,13 @@ pub fn render_styled(
         }
         let ink = label_ink(&d.terms, font);
         let place = to_page(p.label_at, p.rotation);
-        let f = |point: [f64; 2]| place([point[0] * text_scale, point[1] * text_scale]);
+        let gap_delta = style.dimension_gap_mm.filter(|v| v.is_finite() && *v >= 0.0).unwrap_or(GAP) - GAP;
+        let angle = p.rotation.to_radians();
+        let normal = [-angle.sin(), angle.cos()];
+        let f = |point: [f64; 2]| {
+            let at = place([point[0] * text_scale, point[1] * text_scale]);
+            [at[0] + normal[0] * gap_delta, at[1] + normal[1] * gap_delta]
+        };
         let rows = crate::callouts::lines(&d.terms).len();
         let run_at = |y: f64| {
             first
