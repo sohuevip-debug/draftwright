@@ -447,22 +447,26 @@ struct StyleMetrics {
     text_height: f64,
     arrow_size: f64,
     dimension_gap: f64,
+    extension_offset: f64,
+    extension_overshoot: f64,
     baseline_spacing: Option<f64>,
 }
 impl Default for StyleMetrics {
     fn default() -> Self {
-        Self { text_height: TEXT, arrow_size: ARROW, dimension_gap: GAP, baseline_spacing: None }
+        Self { text_height: TEXT, arrow_size: ARROW, dimension_gap: GAP, extension_offset: GAP, extension_overshoot: OVERSHOOT, baseline_spacing: None }
     }
 }
 thread_local! {
     static STYLE_METRICS: std::cell::Cell<StyleMetrics> = const { std::cell::Cell::new(StyleMetrics {
-        text_height: 3.0, arrow_size: 2.7, dimension_gap: 1.0, baseline_spacing: None
+        text_height: 3.0, arrow_size: 2.7, dimension_gap: 1.0, extension_offset: 1.0, extension_overshoot: 2.0, baseline_spacing: None
     }) };
 }
 fn metrics() -> StyleMetrics { STYLE_METRICS.get() }
 pub(crate) fn text_height() -> f64 { metrics().text_height }
 pub(crate) fn arrow_size() -> f64 { metrics().arrow_size }
 pub(crate) fn dimension_gap() -> f64 { metrics().dimension_gap }
+pub(crate) fn extension_offset() -> f64 { metrics().extension_offset }
+pub(crate) fn extension_overshoot() -> f64 { metrics().extension_overshoot }
 pub(crate) fn baseline_spacing() -> Option<f64> { metrics().baseline_spacing }
 
 pub(crate) fn with_style<T>(style: &crate::standards::DimensionStyle, run: impl FnOnce() -> T) -> T {
@@ -475,6 +479,12 @@ pub(crate) fn with_style<T>(style: &crate::standards::DimensionStyle, run: impl 
     }
     if let Some(v) = style.dimension_gap_mm.filter(|v| v.is_finite() && (0.0..=GAP).contains(v)) {
         next.dimension_gap = v;
+    }
+    if let Some(v) = style.extension_offset_mm.filter(|v| v.is_finite() && (0.0..=GAP).contains(v)) {
+        next.extension_offset = v;
+    }
+    if let Some(v) = style.extension_overshoot_mm.filter(|v| v.is_finite() && (0.0..=OVERSHOOT).contains(v)) {
+        next.extension_overshoot = v;
     }
     next.baseline_spacing = style.baseline_spacing_mm
         .filter(|v| v.is_finite() && (3.0..=crate::callouts::line_spacing()).contains(v));
@@ -5443,8 +5453,8 @@ fn share_pmi<'a>(
 /// drawing and never the plan).
 /// Extension-line geometry shared by the renderer and its drawing metadata.
 pub(crate) fn styled_lines(p: &Placed, style: &crate::standards::DimensionStyle) -> Vec<[[f64; 2]; 2]> {
-    let extension_offset = style.extension_offset_mm.filter(|v| v.is_finite() && (0.0..=dimension_gap()).contains(v)).unwrap_or(dimension_gap());
-    let extension_overshoot = style.extension_overshoot_mm.filter(|v| v.is_finite() && (0.0..=OVERSHOOT).contains(v)).unwrap_or(OVERSHOOT);
+    let extension_offset = extension_offset();
+    let extension_overshoot = extension_overshoot();
     let mut lines = p.lines.clone();
     if p.arrows.len() == 2 && lines.len() >= 3 {
         let point_line_distance = |point: [f64; 2], line: [[f64; 2]; 2]| {
