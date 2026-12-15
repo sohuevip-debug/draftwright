@@ -129,7 +129,43 @@ pub struct LabelInk {
 /// one text height (`⌀` as the font's `ø`, the others drawn), each token a gap apart. The
 /// spotface symbol (the term [`SPOTFACE`], ASME Y14.5-2018's counterbore symbol with SF inside)
 /// is the counterbore's strokes widened to hold the font's own `SF`, in a cell of [`SF_CELL`].
+/// Label geometry measured with the active drawing-wide text and baseline style.
+/// The base font outlines are transformed once here so planning reservations match final ink.
 pub fn label_ink(terms: &[String], font: &Font) -> LabelInk {
+    let mut ink = label_ink_base(terms, font);
+    let scale = super::text_height() / super::TEXT;
+    let default_spacing = crate::callouts::line_spacing();
+    let baseline_spacing = super::baseline_spacing().unwrap_or(default_spacing);
+    let transform = |point: P2| {
+        let row = (-point[1] / default_spacing).round().max(0.0);
+        let within_row = point[1] + row * default_spacing;
+        [point[0] * scale, within_row * scale - row * baseline_spacing]
+    };
+    for stroke in &mut ink.strokes {
+        stroke[0] = transform(stroke[0]);
+        stroke[1] = transform(stroke[1]);
+    }
+    for glyph in &mut ink.glyphs {
+        for contour in glyph {
+            for segment in contour {
+                *segment = match segment {
+                    Segment::Line(a, b) => Segment::Line(transform(*a), transform(*b)),
+                    Segment::Quad(a, b, c) => {
+                        Segment::Quad(transform(*a), transform(*b), transform(*c))
+                    }
+                    Segment::Cubic(a, b, c, d) => Segment::Cubic(
+                        transform(*a), transform(*b), transform(*c), transform(*d)
+                    ),
+                };
+            }
+        }
+    }
+    ink.min = transform(ink.min);
+    ink.max = transform(ink.max);
+    ink
+}
+
+pub(super) fn label_ink_base(terms: &[String], font: &Font) -> LabelInk {
     if terms.iter().any(|t| crate::callouts::is_break(t)) {
         let mut combined = LabelInk {
             glyphs: Vec::new(),
@@ -138,7 +174,7 @@ pub fn label_ink(terms: &[String], font: &Font) -> LabelInk {
             max: [f64::NEG_INFINITY; 2],
         };
         for (i, line) in crate::callouts::lines(terms).iter().enumerate() {
-            let ink = label_ink(line, font);
+            let ink = label_ink_base(line, font);
             let rise = -(i as f64) * crate::callouts::line_spacing();
             for k in 0..2 {
                 let shift = if k == 1 { rise } else { 0.0 };
