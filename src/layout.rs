@@ -346,7 +346,11 @@ pub struct Lanes {
 /// The distance between successive dimension lines in the port's lanes is [`crate::dims::lane_pitch`]; how
 /// far a lane's ink reaches past its line: the label's baseline lift and one text height, which
 /// also covers the extension lines' 2 mm overshoot.
-fn lane_reach() -> f64 { crate::dims::extension_overshoot().max(1.0) + font_size() }
+fn lane_reach() -> f64 {
+    crate::dims::extension_overshoot().max(1.0)
+        + font_size()
+        + (crate::dims::dimension_gap() - 1.0).abs()
+}
 
 /// The band *lanes* stacked lanes need: the first line's gap, the lanes, and the outermost one's
 /// reach; none for none.
