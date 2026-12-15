@@ -5588,7 +5588,7 @@ pub fn render_styled(
                 Curve::Line(b2, *tip),
             ]]));
         }
-        let mut ink = label_ink(&display_terms, font);
+        let mut ink = placement::label_ink_base(&display_terms, font);
         let rows = crate::callouts::lines(&display_terms).len();
         let baseline_spacing = baseline_spacing().unwrap_or_else(crate::callouts::line_spacing);
         let default_spacing = crate::callouts::line_spacing();
