@@ -468,6 +468,9 @@ pub(crate) fn dimension_gap() -> f64 { metrics().dimension_gap }
 pub(crate) fn extension_offset() -> f64 { metrics().extension_offset }
 pub(crate) fn extension_overshoot() -> f64 { metrics().extension_overshoot }
 pub(crate) fn baseline_spacing() -> Option<f64> { metrics().baseline_spacing }
+pub(crate) fn arrow_half() -> f64 { arrow_size() / 6.0 }
+pub(crate) fn cap_height() -> f64 { 0.7 * text_height() }
+pub(crate) fn token_gap() -> f64 { 0.45 * text_height() }
 
 pub(crate) fn with_style<T>(style: &crate::standards::DimensionStyle, run: impl FnOnce() -> T) -> T {
     let mut next = StyleMetrics::default();
