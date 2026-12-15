@@ -132,7 +132,8 @@ pub struct LabelInk {
 /// Label geometry measured with the active drawing-wide text and baseline style.
 /// The base font outlines are transformed once here so planning reservations match final ink.
 pub fn label_ink(terms: &[String], font: &Font) -> LabelInk {
-    let mut ink = label_ink_base(terms, font);
+    let display_terms = super::styled_terms(terms);
+    let mut ink = label_ink_base(&display_terms, font);
     let scale = super::text_height() / super::TEXT;
     let default_spacing = crate::callouts::line_spacing();
     let baseline_spacing = super::baseline_spacing().unwrap_or(default_spacing);
