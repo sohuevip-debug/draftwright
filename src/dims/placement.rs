@@ -246,7 +246,7 @@ pub(super) fn label_ink_base(terms: &[String], font: &Font) -> LabelInk {
     }
     for (i, (symbol, text)) in tokens.iter().enumerate() {
         if i > 0 {
-            x += TOKEN_GAP;
+            x += super::token_gap();
         }
         let glyphs = |s: &str, at: f64, ink: &mut LabelInk| {
             let laid = font.baseline(s, h);
@@ -271,7 +271,7 @@ pub(super) fn label_ink_base(terms: &[String], font: &Font) -> LabelInk {
                 let (upper, lower) = text.split_once('\n').expect("deviation stack");
                 let size = 0.7 * h;
                 let mut width: f64 = 0.0;
-                for (value, rise) in [(upper, 0.55 * CAP), (lower, -0.45 * CAP)] {
+                for (value, rise) in [(upper, 0.55 * super::cap_height()), (lower, -0.45 * super::cap_height())] {
                     let laid = font.baseline(value, size);
                     grow(
                         &mut ink,
@@ -297,9 +297,9 @@ pub(super) fn label_ink_base(terms: &[String], font: &Font) -> LabelInk {
             Some('⌴') if text == "SF" => {
                 let (l, r) = (x + 0.15 * h, x + SF_CELL - 0.15 * h);
                 let strokes = [
-                    [[l, CAP], [l, 0.0]],
+                    [[l, super::cap_height()], [l, 0.0]],
                     [[l, 0.0], [r, 0.0]],
-                    [[r, 0.0], [r, CAP]],
+                    [[r, 0.0], [r, super::cap_height()]],
                 ];
                 for s in &strokes {
                     grow(&mut ink, s[0], s[1]);
@@ -325,17 +325,17 @@ pub(super) fn label_ink_base(terms: &[String], font: &Font) -> LabelInk {
                 let (l, m, r) = (x + 0.15 * h, x + 0.5 * h, x + 0.85 * h);
                 let strokes: Vec<[P2; 2]> = match c {
                     '↧' => vec![
-                        [[l, CAP], [r, CAP]],
-                        [[m, CAP], [m, 0.0]],
+                        [[l, super::cap_height()], [r, super::cap_height()]],
+                        [[m, super::cap_height()], [m, 0.0]],
                         [[m - 0.2 * h, 0.25 * h], [m, 0.0]],
                         [[m, 0.0], [m + 0.2 * h, 0.25 * h]],
                     ],
                     '⌴' => vec![
-                        [[l, CAP], [l, 0.0]],
+                        [[l, super::cap_height()], [l, 0.0]],
                         [[l, 0.0], [r, 0.0]],
-                        [[r, 0.0], [r, CAP]],
+                        [[r, 0.0], [r, super::cap_height()]],
                     ],
-                    _ => vec![[[l, CAP], [m, 0.0]], [[m, 0.0], [r, CAP]]],
+                    _ => vec![[[l, super::cap_height()], [m, 0.0]], [[m, 0.0], [r, super::cap_height()]]],
                 };
                 for s in &strokes {
                     grow(&mut ink, s[0], s[1]);
@@ -411,7 +411,7 @@ pub(super) fn label_box(ink: &LabelInk, origin: P2, rotation: f64) -> [f64; 4] {
 pub(super) fn arrow(tip: P2, from: P2) -> [P2; 2] {
     let d = [from[0] - tip[0], from[1] - tip[1]];
     let n = d[0].hypot(d[1]).max(1e-12);
-    [tip, [tip[0] + ARROW * d[0] / n, tip[1] + ARROW * d[1] / n]]
+    [tip, [tip[0] + super::arrow_size() * d[0] / n, tip[1] + super::arrow_size() * d[1] / n]]
 }
 
 /// A strip beside a view's outline, where its annotations stack outward in lanes.
@@ -1118,7 +1118,7 @@ fn chain_lanes(frame: &Frame, items: &[&Want]) -> Vec<usize> {
             let along = usize::from(!horizontal);
             let length = (frame.page(b)[along] - frame.page(a)[along]).abs();
             let ink = label_ink(&w.terms, font());
-            (length >= ink.max[0] - ink.min[0] + 2.0 * ARROW + 2.0).then_some((
+            (length >= ink.max[0] - ink.min[0] + 2.0 * super::arrow_size() + 2.0).then_some((
                 axis,
                 order,
                 a[axis].min(b[axis]),
@@ -2025,7 +2025,7 @@ pub(super) fn interior_lanes(frame: &Frame, w: &Want, side: Side, refine: bool) 
             };
             // Six one-millimetre offsets from one text height leave room
             // for a label beside a curved end without enlarging the lane grid.
-            for gap in (0..6).map(|n| super::TEXT + f64::from(n)) {
+            for gap in (0..6).map(|n| super::super::text_height() + f64::from(n)) {
                 if let Some(p) =
                     place_linear_at(frame, &w.shape, &w.terms, side, (a + out * gap, out))
                 {
@@ -2056,7 +2056,7 @@ pub(super) fn opening_lanes(frame: &Frame, w: &Want, side: Side) -> Vec<Placed> 
     };
     (0..=28)
         .filter_map(|n| {
-            let gap = super::TEXT + super::leaders::STROKE_PAD + 0.25 * f64::from(n);
+            let gap = super::super::text_height() + super::leaders::STROKE_PAD + 0.25 * f64::from(n);
             place_linear_at(frame, &w.shape, &w.terms, side, (edge + out * gap, out))
         })
         .collect()
@@ -2258,7 +2258,7 @@ impl<'a> WitnessPeers<'a> {
                 ]
             },
         );
-        let pad = 2.0 + ARROW_HALF;
+        let pad = 2.0 + super::arrow_half();
         let b = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
         let prepared = std::cell::OnceCell::new();
         self.0.iter().any(|peer| {
@@ -2458,7 +2458,7 @@ pub(super) fn nearest_pattern_witnesses(
         }) {
             let mut ends = [*a, *b];
             for e in &mut ends {
-                e[normal] += sign * GAP;
+                e[normal] += sign * super::extension_offset();
             }
             if (0..2).any(|i| {
                 ends[i][normal] < old[i][normal].min(line) - 1e-6
@@ -2566,7 +2566,7 @@ pub(crate) fn nearest_shared_witnesses(
                             continue;
                         }
                         let start = p.lines[i][0][normal];
-                        let candidate = at[normal] + sign * GAP;
+                        let candidate = at[normal] + sign * super::extension_offset();
                         if candidate >= start.min(line) - 1e-6
                             && candidate <= start.max(line) + 1e-6
                             && (candidate - line).abs() + 1e-6 < (start - line).abs()
@@ -2607,7 +2607,7 @@ pub(crate) fn nearest_shared_witnesses(
                 continue;
             }
             for end in &mut ends {
-                end[normal] += sign * GAP;
+                end[normal] += sign * super::extension_offset();
             }
             // Each new origin lies on the existing stroke, with the same gap
             // from its own claimed model station. Removing ink cannot add a crossing.
@@ -2670,11 +2670,11 @@ fn place_linear_at(
     let (s0, s1) = (pa[1 - k], pb[1 - k]);
     for (p, s, on_edge) in [(pa, s0, *a_edge), (pb, s1, *b_edge)] {
         let from = if on_edge { edge } else { p[k] };
-        lines.push([map(s, from + out * GAP), map(s, t_line + out * OVERSHOOT)]);
+        lines.push([map(s, from + out * super::extension_offset()), map(s, t_line + out * super::extension_overshoot())]);
     }
     let (lo, hi) = (s0.min(s1), s0.max(s1));
     let mut arrows = Vec::new();
-    let mid = if hi - lo >= w + 2.0 * ARROW + 2.0 {
+    let mid = if hi - lo >= w + 2.0 * super::arrow_size() + 2.0 {
         lines.push([map(lo, t_line), map(hi, t_line)]);
         arrows.push(arrow(map(lo, t_line), map(lo + 1.0, t_line)));
         arrows.push(arrow(map(hi, t_line), map(hi - 1.0, t_line)));
@@ -2689,10 +2689,10 @@ fn place_linear_at(
     } else {
         // Too short for the label between the arrows: the arrows point in from outside, and the
         // label sits beyond the far end.
-        lines.push([map(lo - ARROW - 2.0, t_line), map(hi + ARROW + 2.0, t_line)]);
+        lines.push([map(lo - super::arrow_size() - 2.0, t_line), map(hi + super::arrow_size() + 2.0, t_line)]);
         arrows.push(arrow(map(lo, t_line), map(lo - 1.0, t_line)));
         arrows.push(arrow(map(hi, t_line), map(hi + 1.0, t_line)));
-        hi + ARROW + 3.0 - ink.min[0]
+        hi + super::arrow_size() + 3.0 - ink.min[0]
     };
     // The label reads from below or from the right, above its line (ISO 129-1, aligned).
     let (label_at, rotation) = if horizontal {
@@ -4252,7 +4252,7 @@ fn near_face_start(c: &LinearStroke, outline: [f64; 4], target: Side) -> Option<
     let face = outline[normal + if out > 0.0 { 2 } else { 0 }];
     let mut near_face = *c;
     for line in near_face.lines.iter_mut().take(2) {
-        let from = face + out * GAP;
+        let from = face + out * super::extension_offset();
         if out * (from - line[0][normal]) > 0.0 {
             line[0][normal] = from;
         }
@@ -4325,7 +4325,7 @@ fn dimension_lines_overlap(p: &Placed, q: &Placed) -> bool {
 
 // The stray-text threshold is one dimension text height.
 // Invariant: This is a compile-time equality of drawing constants, not an input assertion.
-const _: () = assert!(STRAY_TEXT == TEXT);
+const _: () = assert!(STRAY_TEXT == super::text_height());
 
 /// #32: re-runs the stack spacing of each side an explicit placement (a proposed fix, or an
 /// edit) puts linear dimensions on. An item asking for a lane another dimension's line already
@@ -4510,8 +4510,8 @@ pub(super) fn offset_intent(
     for (i, source) in sources.into_iter().enumerate() {
         let out = if height >= dot(source, n) { 1.0 } else { -1.0 };
         p.lines[i] = [
-            move_to(source, dot(source, n) + out * GAP),
-            move_to(source, height + out * OVERSHOOT),
+            move_to(source, dot(source, n) + out * super::extension_offset()),
+            move_to(source, height + out * super::extension_overshoot()),
         ];
     }
     // The anchor is the canonical label origin, independent of wording edits.
@@ -4523,7 +4523,7 @@ pub(super) fn offset_intent(
     let [lo, hi] = tips.map(|t| dot(t, u));
     let text_lo = dot(p.label_at, u) + ink.min[0];
     let text_hi = dot(p.label_at, u) + ink.max[0];
-    let outside = text_lo < lo + ARROW + SLIDE_CLEAR || text_hi > hi - ARROW - SLIDE_CLEAR;
+    let outside = text_lo < lo + super::arrow_size() + SLIDE_CLEAR || text_hi > hi - super::arrow_size() - SLIDE_CLEAR;
     let along = |a: P2, d: f64| [0, 1].map(|k| a[k] + d * u[k]);
     p.arrows = if outside {
         vec![
@@ -4539,14 +4539,14 @@ pub(super) fn offset_intent(
     let extent = if outside {
         [
             if text_hi < lo {
-                (lo - ARROW - 0.5).min(text_hi + 0.5)
+                (lo - super::arrow_size() - 0.5).min(text_hi + 0.5)
             } else {
-                lo - ARROW - 0.5
+                lo - super::arrow_size() - 0.5
             },
             if text_lo > hi {
-                (hi + ARROW + 0.5).max(text_lo - 0.5)
+                (hi + super::arrow_size() + 0.5).max(text_lo - 0.5)
             } else {
-                hi + ARROW + 0.5
+                hi + super::arrow_size() + 0.5
             },
         ]
     } else {
@@ -4663,7 +4663,7 @@ pub(super) fn intent(
             // #32: `outside` sets the label just past the line's far end, the line run on to it,
             // as a span too short for its label has it (`place_linear_at`); 1.25 of a long span
             // stranded the text far from its line.
-            let end = (hi + ARROW + 2.0).max(placed.lines[2][0][k].max(placed.lines[2][1][k]));
+            let end = (hi + super::arrow_size() + 2.0).max(placed.lines[2][0][k].max(placed.lines[2][1][k]));
             placed.label_at[k] = end + 1.0 - ink.min[0];
             let line = &mut placed.lines[2];
             let far = usize::from(line[1][k] >= line[0][k]);
@@ -4809,7 +4809,7 @@ pub(super) fn slide_parameters(
     let b = p.label_box;
     let width = b[k + 2] - b[k];
     // Each a shift of the label and the line's new extent.
-    let (lo, hi) = (l0 + ARROW + SLIDE_CLEAR, l1 - ARROW - SLIDE_CLEAR);
+    let (lo, hi) = (l0 + super::arrow_size() + SLIDE_CLEAR, l1 - super::arrow_size() - SLIDE_CLEAR);
     let shifts: Box<dyn Iterator<Item = (f64, [f64; 2])>> = if b[k] >= lo && b[k + 2] <= hi {
         // Only shifts that keep the label on the drawing area along the line: their count is
         // bounded by the sheet, however long the line (a part drawn at a scale far too large).
@@ -4908,7 +4908,7 @@ fn callout_tip(
 pub(super) fn ink_points(p: &Placed) -> impl Iterator<Item = P2> + '_ {
     let heads = p.arrows.iter().flat_map(|[tip, tail]| {
         let n = [tail[1] - tip[1], tip[0] - tail[0]];
-        let k = ARROW_HALF / n[0].hypot(n[1]).max(1e-12);
+        let k = super::arrow_half() / n[0].hypot(n[1]).max(1e-12);
         [
             *tip,
             [tail[0] + k * n[0], tail[1] + k * n[1]],
@@ -4935,7 +4935,7 @@ pub(super) fn ink_through(p: &Placed, b: [f64; 4]) -> bool {
     }
     p.arrows.iter().any(|&[tip, tail]| {
         let n = [tail[1] - tip[1], tip[0] - tail[0]];
-        let k = ARROW_HALF / n[0].hypot(n[1]).max(1e-12);
+        let k = super::arrow_half() / n[0].hypot(n[1]).max(1e-12);
         let a = [tail[0] + k * n[0], tail[1] + k * n[1]];
         let c = [tail[0] - k * n[0], tail[1] - k * n[1]];
         let edges = [[tip, a], [a, c], [c, tip]];
@@ -5389,7 +5389,7 @@ pub(super) fn clear_aligned(
                     frame.outline(),
                     &w.terms,
                     side,
-                    GAP + step as f64,
+                    super::extension_offset() + step as f64,
                 )
                 .and_then(|p| {
                     if !page.fits(&p, view) {
@@ -5481,7 +5481,7 @@ impl AlignedDemand {
             bounds[2] - outline[2],
             bounds[3] - outline[3],
         ]
-        .map(|v| if v > 0.0 { v + GAP } else { 0.0 });
+        .map(|v| if v > 0.0 { v + super::extension_offset() } else { 0.0 });
         if self.view == "side" {
             strips.sv_left = strips.sv_left.max(left);
             strips.sv_right = strips.sv_right.max(right);
@@ -5579,14 +5579,14 @@ fn aligned_at_offset(
     let width = ink.max[0] - ink.min[0];
     let along = |p: P2, s: f64| [0, 1].map(|k| p[k] + s * u[k]);
     let mut lines = vec![
-        [move_to(a, dot(a) + GAP), move_to(a, height + OVERSHOOT)],
-        [move_to(b, dot(b) + GAP), move_to(b, height + OVERSHOOT)],
+        [move_to(a, dot(a) + super::extension_offset()), move_to(a, height + super::extension_overshoot())],
+        [move_to(b, dot(b) + super::extension_offset()), move_to(b, height + super::extension_overshoot())],
     ];
-    let arrows = if span >= width + 2.0 * ARROW + 2.0 {
+    let arrows = if span >= width + 2.0 * super::arrow_size() + 2.0 {
         lines.push([pa, pb]);
         vec![arrow(pa, along(pa, 1.0)), arrow(pb, along(pb, -1.0))]
     } else {
-        lines.push([along(pa, -ARROW - 2.0), along(pb, ARROW + 2.0)]);
+        lines.push([along(pa, -super::arrow_size() - 2.0), along(pb, super::arrow_size() + 2.0)]);
         vec![arrow(pa, along(pa, -1.0)), arrow(pb, along(pb, 1.0))]
     };
     // Python's Dimension keeps the label centred independently of outside arrows.
@@ -5600,10 +5600,10 @@ fn aligned_at_offset(
     // text in the dimension's own frame, as Python's above-line Dimension does.
     let normal = [-u[1], u[0]];
     let text = [
-        start + ink.min[0] - GAP,
-        start + ink.max[0] + GAP,
-        LIFT + ink.min[1] - GAP,
-        LIFT + ink.max[1] + GAP,
+        start + ink.min[0] - super::extension_offset(),
+        start + ink.max[0] + super::extension_offset(),
+        LIFT + ink.min[1] - super::extension_offset(),
+        LIFT + ink.max[1] + super::extension_offset(),
     ];
     let mut continuations = Vec::new();
     for (i, t) in [0.0, span].into_iter().enumerate() {
