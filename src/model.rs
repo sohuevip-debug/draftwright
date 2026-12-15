@@ -12305,6 +12305,24 @@ pub fn render_item_with_style_and_font(
 
 /// [`render`], projecting each view through *projections*: one kept across a part's renders
 /// draws the same drawing without projecting a view again.
+fn registered_drawing_font(spec: &Spec) -> Option<Font> {
+    let standards = &spec.standards.fonts;
+    let primary_path = standards.dimension_family.as_ref()
+        .or(standards.default_family.as_ref())
+        .and_then(|family| standards.font_files.get(family));
+    let fallback_path = standards.chinese_fallback.as_ref()
+        .and_then(|family| standards.font_files.get(family));
+    let primary = primary_path.and_then(|path| Font::open(Path::new(path)));
+    let fallback = fallback_path.and_then(|path| Font::open(Path::new(path)));
+    match (primary, fallback) {
+        (Some(primary), Some(fallback)) => Some(primary.with_fallback(fallback)),
+        (Some(primary), None) => Some(primary),
+        (None, Some(fallback)) => Font::new(crate::api::MONO.to_vec())
+            .map(|primary| primary.with_fallback(fallback)),
+        (None, None) => None,
+    }
+}
+
 pub fn render_with(
     part: &Part,
     analysis: &Analysis,
@@ -12313,6 +12331,8 @@ pub fn render_with(
     projections: &mut Projections,
 ) -> Result<Drawing, Unresolved> {
     let style_spec = plan.resolved_spec().into_owned();
+    let registered_font = registered_drawing_font(&style_spec);
+    let font = registered_font.as_ref().unwrap_or(font);
     crate::dims::with_style(&style_spec.standards.dimensions, || {
         if !plan.sheets.is_empty() {
             return render_sheet_with(part, analysis, plan, &plan.sheet, font, projections);
@@ -12342,6 +12362,8 @@ pub(crate) fn render_sheets_with(
     projections: &mut Projections,
 ) -> Result<Vec<Drawing>, Unresolved> {
     let style_spec = plan.resolved_spec().into_owned();
+    let registered_font = registered_drawing_font(&style_spec);
+    let font = registered_font.as_ref().unwrap_or(font);
     crate::dims::with_style(&style_spec.standards.dimensions, || {
         let mut drawings = vec![render_with(part, analysis, plan, font, projections)?];
         for sheet in &plan.sheets {
