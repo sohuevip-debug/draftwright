@@ -5592,21 +5592,7 @@ pub fn render_styled(
     for d in dims {
         let Some(p) = &d.placed else { continue };
         let first = text.len();
-        let mut display_terms = d.terms.clone();
-        if let Some(prefix) = style.prefix.as_deref().filter(|v| !v.is_empty()) {
-            if let Some(first_term) = display_terms.first_mut() { first_term.insert_str(0, prefix); }
-            else { display_terms.push(prefix.to_owned()); }
-        }
-        if let Some(suffix) = style.suffix.as_deref().filter(|v| !v.is_empty()) {
-            if let Some(last_term) = display_terms.last_mut() { last_term.push_str(suffix); }
-            else { display_terms.push(suffix.to_owned()); }
-        }
-        for term in &mut display_terms {
-            *term = format_dimension_numbers(term, style.precision, style.zero_suppression);
-            if style.decimal_separator == crate::standards::DecimalSeparator::Comma {
-                *term = term.replace('.', ",");
-            }
-        }
+        let display_terms = styled_terms(&d.terms);
         let placed_lines = styled_lines(p, style);
         for l in &placed_lines {
             items.push(Item::Edge(Curve::Line(l[0], l[1])));
