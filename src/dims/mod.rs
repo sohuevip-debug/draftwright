@@ -457,6 +457,31 @@ impl Default for StyleMetrics {
     }
 }
 thread_local! {
+    static STYLE_PRESENTATION: std::cell::RefCell<crate::standards::DimensionStyle> =
+        std::cell::RefCell::new(crate::standards::DimensionStyle::default());
+}
+
+pub(crate) fn styled_terms(terms: &[String]) -> Vec<String> {
+    let style = STYLE_PRESENTATION.with(|current| current.borrow().clone());
+    let mut display = terms.to_vec();
+    if let Some(prefix) = style.prefix.as_deref().filter(|value| !value.is_empty()) {
+        if let Some(first) = display.first_mut() { first.insert_str(0, prefix); }
+        else { display.push(prefix.to_owned()); }
+    }
+    if let Some(suffix) = style.suffix.as_deref().filter(|value| !value.is_empty()) {
+        if let Some(last) = display.last_mut() { last.push_str(suffix); }
+        else { display.push(suffix.to_owned()); }
+    }
+    for term in &mut display {
+        *term = format_dimension_numbers(term, style.precision, style.zero_suppression);
+        if style.decimal_separator == crate::standards::DecimalSeparator::Comma {
+            *term = term.replace('.', ",");
+        }
+    }
+    display
+}
+
+thread_local! {
     static STYLE_METRICS: std::cell::Cell<StyleMetrics> = const { std::cell::Cell::new(StyleMetrics {
         text_height: 3.0, arrow_size: 2.7, dimension_gap: 1.0, extension_offset: 1.0, extension_overshoot: 2.0, baseline_spacing: None
     }) };
@@ -491,9 +516,16 @@ pub(crate) fn with_style<T>(style: &crate::standards::DimensionStyle, run: impl 
     }
     next.baseline_spacing = style.baseline_spacing_mm
         .filter(|v| v.is_finite() && (3.0..=crate::callouts::line_spacing()).contains(v));
-    struct Restore(StyleMetrics);
-    impl Drop for Restore { fn drop(&mut self) { STYLE_METRICS.set(self.0); } }
-    let _restore = Restore(STYLE_METRICS.replace(next));
+    struct Restore(StyleMetrics, crate::standards::DimensionStyle);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            STYLE_METRICS.set(self.0);
+            STYLE_PRESENTATION.with(|current| { current.replace(self.1.clone()); });
+        }
+    }
+    let previous_metrics = STYLE_METRICS.replace(next);
+    let previous_presentation = STYLE_PRESENTATION.with(|current| current.replace(style.clone()));
+    let _restore = Restore(previous_metrics, previous_presentation);
     run()
 }
 
